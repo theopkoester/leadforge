@@ -139,7 +139,7 @@ struct PowerDialerQueueView: View {
     private func queueList(_ session: DialerSession) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                queueSection(title: "Current", ids: session.currentLeadID.map { [$0] } ?? [], session: session, emptyText: nil)
+                queueSection(title: "Current", ids: currentQueueIDs(session), session: session, emptyText: nil)
                 queueSection(title: "Completed", ids: session.completedIDs, session: session, emptyText: "None yet")
                 queueSection(title: "Remaining", ids: remainingIDs(session), session: session, emptyText: "None")
             }
@@ -148,9 +148,17 @@ struct PowerDialerQueueView: View {
         }
     }
 
+    private func currentQueueIDs(_ session: DialerSession) -> [String] {
+        if let active = session.activeLeadID, !session.completedIDs.contains(active) {
+            return [active]
+        }
+        return session.currentLeadID.map { [$0] } ?? []
+    }
+
     private func remainingIDs(_ session: DialerSession) -> [String] {
-        session.leadIDs.filter { id in
-            id != session.currentLeadID && !session.completedIDs.contains(id)
+        let currentIDs = Set(currentQueueIDs(session))
+        return session.leadIDs.filter { id in
+            !currentIDs.contains(id) && !session.completedIDs.contains(id)
         }
     }
 
@@ -280,18 +288,20 @@ struct PowerDialerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 sessionBar(session)
-                callingCard(lead, paused: session.isPaused)
+                callingCard(lead, session: session)
                 outcomeGrid(session)
                 notesSection
                 actionRow(session)
-                Button {
-                    saveAndNext()
-                } label: {
-                    Label("Save and Next", systemImage: "arrow.right.circle.fill")
-                        .frame(maxWidth: .infinity)
+                if !session.isViewingCompletedLead {
+                    Button {
+                        saveAndNext()
+                    } label: {
+                        Label("Save and Next", systemImage: "arrow.right.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle(wide: true))
+                    .disabled(session.isPaused || session.selectedOutcome == nil)
                 }
-                .buttonStyle(PrimaryButtonStyle(wide: true))
-                .disabled(session.isPaused || session.selectedOutcome == nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
@@ -355,7 +365,7 @@ struct PowerDialerView: View {
         .clipShape(RoundedRectangle(cornerRadius: LeadForgeTheme.radiusMedium))
     }
 
-    private func callingCard(_ lead: Business, paused: Bool) -> some View {
+    private func callingCard(_ lead: Business, session: DialerSession) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 16) {
                 dialerLeadSummary(lead)
@@ -363,15 +373,19 @@ struct PowerDialerView: View {
                     .frame(width: 188)
             }
 
-            Button {
-                placeCall(lead)
-            } label: {
-                Label(lead.phone ?? "No phone on file", systemImage: "phone.fill")
-                    .frame(maxWidth: .infinity)
+            if session.isViewingCompletedLead {
+                completedOutcomeBanner(session, leadID: lead.id)
+            } else {
+                Button {
+                    placeCall(lead)
+                } label: {
+                    Label(lead.phone ?? "No phone on file", systemImage: "phone.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CallButtonStyle(large: true))
+                .frame(maxWidth: .infinity)
+                .disabled(session.isPaused || (lead.phone ?? "").isEmpty)
             }
-            .buttonStyle(CallButtonStyle(large: true))
-            .frame(maxWidth: .infinity)
-            .disabled(paused || (lead.phone ?? "").isEmpty)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -519,7 +533,24 @@ struct PowerDialerView: View {
             .disabled(session.isPaused)
         Button("Skip") { viewModel.skipDialerLead() }
             .buttonStyle(SecondaryButtonStyle())
-            .disabled(session.isPaused)
+            .disabled(session.isPaused || session.isViewingCompletedLead)
+    }
+
+    private func completedOutcomeBanner(_ session: DialerSession, leadID: String) -> some View {
+        let outcome = session.selectedOutcome ?? session.recordedOutcome(for: leadID)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Recorded outcome")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(LeadForgeTheme.fieldLabel)
+            Text(outcome?.rawValue ?? "Outcome not recorded")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(LeadForgeTheme.primaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(LeadForgeTheme.inputBackground)
+        .clipShape(RoundedRectangle(cornerRadius: LeadForgeTheme.radiusSmall))
+        .accessibilityElement(children: .combine)
     }
 
     private func outcomeGrid(_ session: DialerSession) -> some View {
@@ -546,7 +577,7 @@ struct PowerDialerView: View {
                     }
                 }
             }
-            .disabled(session.isPaused)
+            .disabled(session.isPaused || session.isViewingCompletedLead)
         }
     }
 
@@ -614,6 +645,7 @@ struct PowerDialerView: View {
     }
 
     private func placeCall(_ lead: Business) {
+        guard viewModel.dialerSession?.isViewingCompletedLead != true else { return }
         guard let phone = lead.phone else { return }
         Task {
             let started = await PlatformPhone.placeCall(to: phone)
@@ -702,7 +734,9 @@ struct PowerDialerView: View {
 
         if event.modifierFlags.contains(.command) {
             if event.keyCode == 36 { // Return
-                saveAndNext()
+                if viewModel.dialerSession?.isViewingCompletedLead != true {
+                    saveAndNext()
+                }
                 return true
             }
             if event.keyCode == 123 { // Left
@@ -717,6 +751,9 @@ struct PowerDialerView: View {
         }
 
         if event.charactersIgnoringModifiers == " " {
+            if viewModel.dialerSession?.isViewingCompletedLead == true {
+                return true
+            }
             if let lead = currentLead {
                 placeCall(lead)
             }
@@ -725,6 +762,9 @@ struct PowerDialerView: View {
 
         if let chars = event.charactersIgnoringModifiers, let number = Int(chars),
            let outcome = CallOutcome.dialerGrid.first(where: { $0.shortcutNumber == number }) {
+            if viewModel.dialerSession?.isViewingCompletedLead == true {
+                return true
+            }
             viewModel.selectDialerOutcome(outcome)
             return true
         }

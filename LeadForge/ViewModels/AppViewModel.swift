@@ -796,6 +796,13 @@ final class AppViewModel {
         } else {
             session.currentIndex = min(session.currentIndex, max(ids.count - 1, 0))
         }
+        if let active = session.activeLeadID, !ids.contains(active) {
+            session.activeLeadID = session.leadIDs.first { !session.completedIDs.contains($0) } ?? session.currentLeadID
+        }
+        hydrateCompletedDialerOutcomes(&session)
+        if session.isViewingCompletedLead {
+            applyDialerViewingState(&session)
+        }
         dialerSession = session
         if let current = session.currentLeadID {
             selectLead(current)
@@ -815,14 +822,19 @@ final class AppViewModel {
         var session = DialerSession.start(leadIDs: sessionIDs)
         session.completedIDs = stats.completedIDs
         session.skippedIDs = stats.skippedIDs
+        session.completedOutcomes = stats.completedOutcomes
         session.attempted = stats.attempted
         session.reached = stats.reached
         session.interested = stats.interested
         if let firstOpen = sessionIDs.first(where: { !stats.completedIDs.contains($0) }),
            let index = sessionIDs.firstIndex(of: firstOpen) {
             session.currentIndex = index
+            session.activeLeadID = firstOpen
+        } else {
+            session.activeLeadID = session.currentLeadID
         }
-        session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        hydrateCompletedDialerOutcomes(&session)
+        applyDialerViewingState(&session)
         dialerSession = session
         if let current = session.currentLeadID {
             selectLead(current)
@@ -845,7 +857,7 @@ final class AppViewModel {
     }
 
     private func hasUnsavedDialerWork(_ session: DialerSession) -> Bool {
-        if session.currentSaved { return false }
+        if session.currentSaved || session.isViewingCompletedLead { return false }
         if session.selectedOutcome != nil { return true }
         guard let leadID = session.currentLeadID, let lead = dialerLead(for: leadID) else { return false }
         return session.notes.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -864,7 +876,7 @@ final class AppViewModel {
     }
 
     func selectDialerOutcome(_ outcome: CallOutcome) {
-        guard var session = dialerSession, !session.isPaused else { return }
+        guard var session = dialerSession, !session.isPaused, !session.isViewingCompletedLead else { return }
         session.selectedOutcome = outcome
         session.currentSaved = false
         dialerSession = session
@@ -874,7 +886,7 @@ final class AppViewModel {
         guard var session = dialerSession else { return }
         let previous = session.notes
         session.notes = notes
-        if notes != previous {
+        if notes != previous, !session.isViewingCompletedLead {
             session.currentSaved = false
         }
         dialerSession = session
@@ -885,7 +897,7 @@ final class AppViewModel {
 
     func recordDialerCallAttempt() {
         syncDialerDailyStatsForCurrentDay()
-        guard var session = dialerSession, let leadID = session.currentLeadID else { return }
+        guard var session = dialerSession, let leadID = session.currentLeadID, !session.isViewingCompletedLead else { return }
         if session.lastCallLeadID != leadID {
             session.attempted += 1
             session.lastCallLeadID = leadID
@@ -898,6 +910,9 @@ final class AppViewModel {
         syncDialerDailyStatsForCurrentDay()
         guard var session = dialerSession, let leadID = session.currentLeadID else {
             lastError = DialerError.noActiveLead.localizedDescription
+            return
+        }
+        if session.isViewingCompletedLead {
             return
         }
         guard let outcome = session.selectedOutcome else {
@@ -924,6 +939,7 @@ final class AppViewModel {
 
         let alreadyCompleted = session.completedIDs.contains(leadID)
         session.currentSaved = true
+        session.completedOutcomes[leadID] = outcome.rawValue
         if !alreadyCompleted {
             session.completedIDs.append(leadID)
             if outcome.countsAsReached {
@@ -1012,16 +1028,20 @@ final class AppViewModel {
 
     func advanceDialer(requireSaved: Bool) {
         guard var session = dialerSession else { return }
-        if requireSaved && !session.currentSaved {
+        if requireSaved && !session.currentSaved && !session.isViewingCompletedLead {
             lastError = "Save the outreach outcome before moving to the next lead."
             return
         }
         lastError = nil
-        if session.currentIndex + 1 < session.leadIDs.count {
+        if let nextOpen = nextOpenDialerIndex(after: session.currentIndex, in: session) {
+            session.currentIndex = nextOpen
+        } else if session.currentIndex + 1 < session.leadIDs.count {
             session.currentIndex += 1
         }
-        session.selectedOutcome = nil
-        session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        if let currentID = session.currentLeadID, !session.completedIDs.contains(currentID) {
+            session.activeLeadID = currentID
+        }
+        applyDialerViewingState(&session)
         dialerSession = session
         if let currentID = session.currentLeadID {
             selectLead(currentID)
@@ -1034,15 +1054,19 @@ final class AppViewModel {
         if !session.skippedIDs.contains(leadID) {
             session.skippedIDs.append(leadID)
         }
-        if session.currentIndex + 1 < session.leadIDs.count {
+        if let nextOpen = nextOpenDialerIndex(after: session.currentIndex, in: session) {
+            session.currentIndex = nextOpen
+        } else if session.currentIndex + 1 < session.leadIDs.count {
             session.currentIndex += 1
         } else if let nextRemaining = session.leadIDs.first(where: { id in
             !session.completedIDs.contains(id) && id != leadID
         }), let index = session.leadIDs.firstIndex(of: nextRemaining) {
             session.currentIndex = index
         }
-        session.selectedOutcome = nil
-        session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        if let currentID = session.currentLeadID, !session.completedIDs.contains(currentID) {
+            session.activeLeadID = currentID
+        }
+        applyDialerViewingState(&session)
         lastError = nil
         dialerSession = session
         persistDialerDailyStats()
@@ -1055,8 +1079,10 @@ final class AppViewModel {
     func previousDialerLead() {
         guard var session = dialerSession, session.currentIndex > 0 else { return }
         session.currentIndex -= 1
-        session.selectedOutcome = nil
-        session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        if let currentID = session.currentLeadID, !session.completedIDs.contains(currentID) {
+            session.activeLeadID = currentID
+        }
+        applyDialerViewingState(&session)
         lastError = nil
         dialerSession = session
         if let currentID = session.currentLeadID {
@@ -1068,8 +1094,10 @@ final class AppViewModel {
     func selectDialerLead(_ leadID: String) {
         guard var session = dialerSession, let index = session.leadIDs.firstIndex(of: leadID) else { return }
         session.currentIndex = index
-        session.selectedOutcome = nil
-        session.currentSaved = session.completedIDs.contains(leadID)
+        if !session.completedIDs.contains(leadID) {
+            session.activeLeadID = leadID
+        }
+        applyDialerViewingState(&session)
         lastError = nil
         dialerSession = session
         selectLead(leadID)
@@ -1146,6 +1174,9 @@ final class AppViewModel {
     func markDialerFollowUpComplete() {
         guard var session = dialerSession, let leadID = session.currentLeadID else { return }
         session.currentSaved = true
+        if let outcome = session.selectedOutcome {
+            session.completedOutcomes[leadID] = outcome.rawValue
+        }
         if !session.completedIDs.contains(leadID) {
             session.completedIDs.append(leadID)
             if session.selectedOutcome?.countsAsReached == true || pendingFollowUp == nil {
@@ -1173,10 +1204,59 @@ final class AppViewModel {
             session.interested = 0
             session.completedIDs = []
             session.skippedIDs = []
-            session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+            session.completedOutcomes = [:]
+            session.activeLeadID = session.currentLeadID
+            session.currentSaved = false
+            session.selectedOutcome = nil
             dialerSession = session
         }
         persistDialerDailyStats()
+    }
+
+    private func applyDialerViewingState(_ session: inout DialerSession) {
+        guard let leadID = session.currentLeadID else {
+            session.selectedOutcome = nil
+            session.currentSaved = false
+            return
+        }
+        if session.completedIDs.contains(leadID) {
+            session.currentSaved = true
+            session.selectedOutcome = recordedDialerOutcome(for: leadID, session: session)
+            return
+        }
+        session.activeLeadID = leadID
+        session.selectedOutcome = nil
+        session.currentSaved = false
+    }
+
+    private func recordedDialerOutcome(for leadID: String, session: DialerSession) -> CallOutcome? {
+        if let recorded = session.recordedOutcome(for: leadID) {
+            return recorded
+        }
+        guard let lead = dialerLead(for: leadID) else { return nil }
+        if let parsed = CallOutcome.parse(lastOutcome: lead.lastOutcomeRaw) {
+            return parsed
+        }
+        for action in lead.outreachHistory.reversed() {
+            if let parsed = CallOutcome.parse(from: action) {
+                return parsed
+            }
+        }
+        return nil
+    }
+
+    private func hydrateCompletedDialerOutcomes(_ session: inout DialerSession) {
+        for leadID in session.completedIDs where session.completedOutcomes[leadID] == nil {
+            if let outcome = recordedDialerOutcome(for: leadID, session: session) {
+                session.completedOutcomes[leadID] = outcome.rawValue
+            }
+        }
+    }
+
+    private func nextOpenDialerIndex(after index: Int, in session: DialerSession) -> Int? {
+        let start = index + 1
+        guard start < session.leadIDs.count else { return nil }
+        return session.leadIDs[start...].firstIndex(where: { !session.completedIDs.contains($0) })
     }
 
     private func persistDialerDailyStats() {
@@ -1189,7 +1269,8 @@ final class AppViewModel {
             interested: session.interested,
             remainingCount: session.remainingCount,
             completedIDs: session.completedIDs,
-            skippedIDs: session.skippedIDs
+            skippedIDs: session.skippedIDs,
+            completedOutcomes: session.completedOutcomes
         )
         DialerDailyStatsStore.save(stats)
     }

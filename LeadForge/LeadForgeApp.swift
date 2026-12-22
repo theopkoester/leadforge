@@ -101,15 +101,26 @@ struct LeadForgeApp: App {
         }
         let saveNext = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_SAVE_NEXT"]
             ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerSaveNext" }).dropFirst().first
-        guard saveNext == "1" else { return }
-        viewModel.selectDialerOutcome(.noAnswer)
-        viewModel.saveAndAdvanceDialer()
-        if let immediatePath = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_IMMEDIATE_STATE_PATH"], !immediatePath.isEmpty {
-            writeDialerState(to: immediatePath)
+        if saveNext == "1" {
+            viewModel.selectDialerOutcome(.noAnswer)
+            viewModel.saveAndAdvanceDialer()
+            if let immediatePath = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_IMMEDIATE_STATE_PATH"], !immediatePath.isEmpty {
+                writeDialerState(to: immediatePath)
+            }
+            if ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_FAIL"] == "1"
+                || ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_DELAY_MS"] != nil {
+                try? await Task.sleep(for: .milliseconds(600))
+            }
         }
-        if ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_FAIL"] == "1"
-            || ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_DELAY_MS"] != nil {
-            try? await Task.sleep(for: .milliseconds(600))
+        let openCompleted = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_OPEN_COMPLETED"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerOpenCompleted" }).dropFirst().first
+        if openCompleted == "1", let completedID = viewModel.dialerSession?.completedIDs.first {
+            viewModel.selectDialerLead(completedID)
+        }
+        let returnCurrent = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_RETURN_CURRENT"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerReturnCurrent" }).dropFirst().first
+        if returnCurrent == "1", let activeID = viewModel.dialerSession?.activeLeadID {
+            viewModel.selectDialerLead(activeID)
         }
         #endif
     }
@@ -126,10 +137,15 @@ struct LeadForgeApp: App {
         let session = viewModel.dialerSession
         let currentName = session?.currentLeadID.flatMap { viewModel.dialerLead(for: $0)?.name } ?? ""
         let completedNames = (session?.completedIDs ?? []).compactMap { viewModel.dialerLead(for: $0)?.name }
+        let activeName = session?.activeLeadID.flatMap { viewModel.dialerLead(for: $0)?.name } ?? ""
+        let viewingCompleted = session?.isViewingCompletedLead ?? false
         let payload: [String: Any] = [
             "currentName": currentName,
+            "activeName": activeName,
             "completedNames": completedNames,
             "selectedOutcome": session?.selectedOutcome?.rawValue ?? "",
+            "viewingCompleted": viewingCompleted,
+            "callAvailable": !viewingCompleted && !(session?.currentLeadID.flatMap { viewModel.dialerLead(for: $0)?.phone } ?? "").isEmpty,
             "currentSaved": session?.currentSaved ?? false,
             "lastError": viewModel.lastError ?? "",
             "remainingCount": session?.remainingCount ?? 0,

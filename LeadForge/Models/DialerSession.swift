@@ -13,10 +13,21 @@ struct DialerSession: Equatable, Sendable {
     var notes: String
     var currentSaved: Bool
     var lastCallLeadID: String?
+    var activeLeadID: String?
+    var completedOutcomes: [String: String]
 
     var currentLeadID: String? {
         guard leadIDs.indices.contains(currentIndex) else { return nil }
         return leadIDs[currentIndex]
+    }
+
+    var isViewingCompletedLead: Bool {
+        guard let currentLeadID else { return false }
+        return completedIDs.contains(currentLeadID)
+    }
+
+    func recordedOutcome(for leadID: String) -> CallOutcome? {
+        CallOutcome.parse(lastOutcome: completedOutcomes[leadID])
     }
 
     var remainingCount: Int {
@@ -36,7 +47,9 @@ struct DialerSession: Equatable, Sendable {
             selectedOutcome: nil,
             notes: "",
             currentSaved: false,
-            lastCallLeadID: nil
+            lastCallLeadID: nil,
+            activeLeadID: leadIDs.first,
+            completedOutcomes: [:]
         )
     }
 }

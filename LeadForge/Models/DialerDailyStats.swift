@@ -9,8 +9,49 @@ struct DialerDailyStats: Equatable, Codable, Sendable {
     var remainingCount: Int
     var completedIDs: [String]
     var skippedIDs: [String]
+    var completedOutcomes: [String: String]
 
     static let calendarTimeZoneIdentifier = "America/New_York"
+
+    enum CodingKeys: String, CodingKey {
+        case day, timeZone, attempted, reached, interested, remainingCount
+        case completedIDs, skippedIDs, completedOutcomes
+    }
+
+    init(
+        day: String,
+        timeZone: String,
+        attempted: Int,
+        reached: Int,
+        interested: Int,
+        remainingCount: Int,
+        completedIDs: [String],
+        skippedIDs: [String],
+        completedOutcomes: [String: String] = [:]
+    ) {
+        self.day = day
+        self.timeZone = timeZone
+        self.attempted = attempted
+        self.reached = reached
+        self.interested = interested
+        self.remainingCount = remainingCount
+        self.completedIDs = completedIDs
+        self.skippedIDs = skippedIDs
+        self.completedOutcomes = completedOutcomes
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        day = try container.decode(String.self, forKey: .day)
+        timeZone = try container.decode(String.self, forKey: .timeZone)
+        attempted = try container.decode(Int.self, forKey: .attempted)
+        reached = try container.decode(Int.self, forKey: .reached)
+        interested = try container.decode(Int.self, forKey: .interested)
+        remainingCount = try container.decode(Int.self, forKey: .remainingCount)
+        completedIDs = try container.decode([String].self, forKey: .completedIDs)
+        skippedIDs = try container.decode([String].self, forKey: .skippedIDs)
+        completedOutcomes = try container.decodeIfPresent([String: String].self, forKey: .completedOutcomes) ?? [:]
+    }
 
     static func empty(day: String = DialerDailyStatsStore.todayKey()) -> DialerDailyStats {
         DialerDailyStats(
@@ -21,7 +62,8 @@ struct DialerDailyStats: Equatable, Codable, Sendable {
             interested: 0,
             remainingCount: 0,
             completedIDs: [],
-            skippedIDs: []
+            skippedIDs: [],
+            completedOutcomes: [:]
         )
     }
 }
