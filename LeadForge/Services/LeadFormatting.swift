@@ -216,7 +216,13 @@ enum LeadFiltering {
             if let websiteType = filters.websiteType, lead.websiteType != websiteType {
                 return false
             }
+            if !filters.websiteQuality.contains(lead.websiteQualityScore) {
+                return false
+            }
             if let contacted = filters.contacted, lead.contacted != contacted {
+                return false
+            }
+            if let outreachStatus = filters.outreachStatus, lead.outreachStatus != outreachStatus {
                 return false
             }
             if filters.recentlyAdded {

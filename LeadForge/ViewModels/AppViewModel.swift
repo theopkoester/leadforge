@@ -202,6 +202,13 @@ final class AppViewModel {
         store.leads.filter { !$0.archived && $0.outreachStatus == status }
     }
 
+    var inboxCategories: [String] {
+        Array(Set(store.leads.compactMap { lead in
+            let keyword = lead.searchKeyword?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return (!lead.archived && !keyword.isEmpty) ? keyword : nil
+        })).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
     func applyNewLeadsView() {
         clearFilters()
         filters.contacted = false

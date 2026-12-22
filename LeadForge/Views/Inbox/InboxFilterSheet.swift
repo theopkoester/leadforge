@@ -6,53 +6,82 @@ struct InboxFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    filterSection(title: "Find in Inbox", icon: "text.magnifyingglass") {
-                        TextField("Names, phones, notes…", text: $viewModel.filters.searchText)
-                            .textFieldStyle(LeadForgeTextFieldStyle())
-                    }
+            Form {
+                Section("Name") {
+                    TextField("Business name, phone, or notes", text: $viewModel.filters.searchText)
+                }
 
-                    filterSection(title: "Quick Filters", icon: "line.3.horizontal.decrease.circle") {
-                        LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                            spacing: 8
-                        ) {
-                            InboxFilterChip(title: "High Priority", isOn: highPriorityBinding)
-                            InboxFilterChip(title: "No Website", isOn: noWebsiteBinding)
-                            InboxFilterChip(title: "Facebook Only", isOn: facebookOnlyBinding)
-                            InboxFilterChip(title: "Broken Site", isOn: brokenWebsiteBinding)
-                            InboxFilterChip(title: "Recently Added", isOn: $viewModel.filters.recentlyAdded)
-                            InboxFilterChip(title: "Contacted", isOn: contactedBinding)
-                            InboxFilterChip(title: "Not Contacted", isOn: notContactedBinding)
-                        }
-
-                        Button("Clear All Filters") {
-                            viewModel.clearFilters()
-                        }
-                        .font(.caption.weight(.semibold))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(LeadForgeTheme.focusBorder)
-                        .padding(.top, 4)
-                    }
-
-                    filterSection(title: "Saved Views", icon: "bookmark.fill") {
-                        VStack(spacing: 8) {
-                            savedViewRow("New Leads", subtitle: "Uncontacted leads") {
-                                viewModel.applyNewLeadsView()
-                            }
-                            savedViewRow("Hot Leads", subtitle: "High priority, not contacted") {
-                                viewModel.applyHotLeadsView()
-                            }
-                            savedViewRow("Follow-Up Needed", subtitle: "Already contacted") {
-                                viewModel.applyFollowUpView()
+                Section("Category") {
+                    TextField("Category", text: $viewModel.filters.searchKeyword, prompt: Text("e.g. roofing"))
+                    if !viewModel.inboxCategories.isEmpty {
+                        Picker("Known categories", selection: categorySelection) {
+                            Text("Any category").tag("")
+                            ForEach(viewModel.inboxCategories, id: \.self) { category in
+                                Text(category).tag(category)
                             }
                         }
                     }
                 }
-                .padding(18)
+
+                Section("Location") {
+                    TextField("City", text: $viewModel.filters.city)
+                    TextField("State", text: $viewModel.filters.state)
+                }
+
+                Section("Website Quality") {
+                    Picker("Website type", selection: websiteTypeSelection) {
+                        Text("Any type").tag(Optional<WebsiteType>.none)
+                        ForEach(WebsiteType.allCases, id: \.self) { type in
+                            Text(type.displayLabel).tag(Optional(type))
+                        }
+                    }
+                    Picker("Quality", selection: $viewModel.filters.websiteQuality) {
+                        ForEach(WebsiteQualityBand.allCases) { band in
+                            Text(band.label).tag(band)
+                        }
+                    }
+                }
+
+                Section("Priority") {
+                    Picker("Priority", selection: prioritySelection) {
+                        Text("Any priority").tag(Optional<Priority>.none)
+                        ForEach(Priority.allCases) { priority in
+                            Text(priority.rawValue).tag(Optional(priority))
+                        }
+                    }
+                }
+
+                Section("Contact Status") {
+                    Picker("Contact", selection: contactSelection) {
+                        Text("Any").tag(Optional<Bool>.none)
+                        Text("Contacted").tag(Optional(true))
+                        Text("Not contacted").tag(Optional(false))
+                    }
+                }
+
+                Section("Pipeline Status") {
+                    Picker("Pipeline", selection: pipelineSelection) {
+                        Text("Any status").tag(Optional<OutreachStatus>.none)
+                        ForEach(OutreachStatus.allCases) { status in
+                            Text(status.rawValue).tag(Optional(status))
+                        }
+                    }
+                }
+
+                Section("Saved Views") {
+                    Button("New Leads") { viewModel.applyNewLeadsView() }
+                    Button("Hot Leads") { viewModel.applyHotLeadsView() }
+                    Button("Follow-Up Needed") { viewModel.applyFollowUpView() }
+                    Toggle("Recently added", isOn: $viewModel.filters.recentlyAdded)
+                }
+
+                Section {
+                    Button("Clear All Filters", role: .destructive) {
+                        viewModel.clearFilters()
+                    }
+                }
             }
-            .background(LeadForgeTheme.appBackground)
+            .formStyle(.grouped)
             .navigationTitle("Filters")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -60,146 +89,49 @@ struct InboxFilterSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
                 }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 520)
+        .frame(minWidth: 420, minHeight: 560)
         #endif
     }
 
-    private func filterSection<Content: View>(
-        title: String,
-        icon: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(LeadForgeTheme.bodyText)
-
-            content()
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LeadForgeTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(LeadForgeTheme.cardBorder, lineWidth: 1)
+    private var categorySelection: Binding<String> {
+        Binding(
+            get: { viewModel.filters.searchKeyword },
+            set: { viewModel.filters.searchKeyword = $0 }
         )
     }
 
-    private func savedViewRow(_ title: String, subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(LeadForgeTheme.bodyText)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(LeadForgeTheme.mutedText)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(LeadForgeTheme.sectionTitle)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(LeadForgeTheme.inputBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(LeadForgeTheme.inputBorder, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var highPriorityBinding: Binding<Bool> {
+    private var websiteTypeSelection: Binding<WebsiteType?> {
         Binding(
-            get: { viewModel.filters.priorityScore == .high },
-            set: { viewModel.filters.priorityScore = $0 ? .high : nil }
-        )
-    }
-
-    private var noWebsiteBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.filters.hasWebsite == false },
-            set: { viewModel.filters.hasWebsite = $0 ? false : nil }
-        )
-    }
-
-    private var facebookOnlyBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.filters.websiteType == .facebookOnly },
-            set: { viewModel.filters.websiteType = $0 ? .facebookOnly : nil }
-        )
-    }
-
-    private var brokenWebsiteBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.filters.websiteType == .broken },
-            set: { viewModel.filters.websiteType = $0 ? .broken : nil }
-        )
-    }
-
-    private var contactedBinding: Binding<Bool> {
-        Binding(
-            get: { viewModel.filters.contacted == true },
-            set: { newValue in
-                if newValue {
-                    viewModel.filters.contacted = true
-                } else if viewModel.filters.contacted == true {
-                    viewModel.filters.contacted = nil
-                }
+            get: { viewModel.filters.websiteType },
+            set: {
+                viewModel.filters.websiteType = $0
+                viewModel.filters.hasWebsite = nil
             }
         )
     }
 
-    private var notContactedBinding: Binding<Bool> {
+    private var prioritySelection: Binding<Priority?> {
         Binding(
-            get: { viewModel.filters.contacted == false },
-            set: { newValue in
-                if newValue {
-                    viewModel.filters.contacted = false
-                } else if viewModel.filters.contacted == false {
-                    viewModel.filters.contacted = nil
-                }
-            }
+            get: { viewModel.filters.priorityScore },
+            set: { viewModel.filters.priorityScore = $0 }
         )
     }
-}
 
-struct InboxFilterChip: View {
-    let title: String
-    @Binding var isOn: Bool
+    private var contactSelection: Binding<Bool?> {
+        Binding(
+            get: { viewModel.filters.contacted },
+            set: { viewModel.filters.contacted = $0 }
+        )
+    }
 
-    var body: some View {
-        Button {
-            isOn.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.caption)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-            .padding(.horizontal, 10)
-            .foregroundStyle(isOn ? .white : LeadForgeTheme.bodyText)
-            .background(isOn ? LeadForgeTheme.primaryButton : LeadForgeTheme.inputBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(isOn ? LeadForgeTheme.focusBorder : LeadForgeTheme.inputBorder, lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
+    private var pipelineSelection: Binding<OutreachStatus?> {
+        Binding(
+            get: { viewModel.filters.outreachStatus },
+            set: { viewModel.filters.outreachStatus = $0 }
+        )
     }
 }

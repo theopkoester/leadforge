@@ -60,6 +60,29 @@ struct LeadFinderView: View {
                     }
                 }
             }
+
+            Section("Previous searches") {
+                if viewModel.searchHistory.isEmpty {
+                    Text("No previous searches yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(viewModel.searchHistory.prefix(8)) { entry in
+                        Button {
+                            viewModel.applyHistory(entry)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.keyword.isEmpty ? "Search" : entry.keyword)
+                                Text("\(entry.locationLabel) · \(entry.resultCount) results · \(entry.status.rawValue)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Button("Open Search History") {
+                        viewModel.destination = .searchHistory
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Find Leads")

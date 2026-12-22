@@ -153,11 +153,7 @@ final class APILeadStore: LeadStore {
     }
 
     func clearFilters() {
-        filters = LeadFilters(
-            searchKeyword: filters.searchKeyword,
-            city: filters.city,
-            state: filters.state
-        )
+        filters = LeadFilters()
         ensureSelection()
     }
 

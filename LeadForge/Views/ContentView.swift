@@ -5,16 +5,13 @@ struct ContentView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            CRMSidebarView(viewModel: viewModel)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
-        } content: {
-            destinationContent
-                .navigationSplitViewColumnWidth(min: 320, ideal: 460, max: 720)
-        } detail: {
-            destinationDetail
+        Group {
+            #if os(iOS)
+            iPadLayout
+            #else
+            macLayout
+            #endif
         }
-        .navigationSplitViewStyle(.balanced)
         .overlay { loadingOverlay }
         .overlay(alignment: .top) { errorBanner }
         .alert("Missing Search Criteria", isPresented: $viewModel.showSearchValidationAlert) {
@@ -28,6 +25,50 @@ struct ContentView: View {
             }
         }
     }
+
+    private var macLayout: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            CRMSidebarView(viewModel: viewModel)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        } content: {
+            destinationContent
+                .navigationSplitViewColumnWidth(min: 320, ideal: 460, max: 720)
+        } detail: {
+            destinationDetail
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    #if os(iOS)
+    private var iPadLayout: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            CRMSidebarView(viewModel: viewModel)
+        } detail: {
+            iPadDestination
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    @ViewBuilder
+    private var iPadDestination: some View {
+        switch viewModel.destination {
+        case .inbox, .today, .callQueue, .archived:
+            NavigationSplitView {
+                destinationContent
+            } detail: {
+                LeadWorkspaceView(viewModel: viewModel)
+            }
+        case .pipeline:
+            NavigationSplitView {
+                SalesPipelineView(viewModel: viewModel)
+            } detail: {
+                LeadWorkspaceView(viewModel: viewModel)
+            }
+        case .findLeads, .searchHistory, .settings:
+            destinationContent
+        }
+    }
+    #endif
 
     @ViewBuilder
     private var destinationContent: some View {
@@ -61,7 +102,7 @@ struct ContentView: View {
         case .searchHistory:
             LeadWorkspaceView(viewModel: viewModel)
         case .settings:
-            SettingsDetailPlaceholder()
+            SettingsView(viewModel: viewModel)
         }
     }
 
@@ -95,16 +136,6 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         }
-    }
-}
-
-private struct SettingsDetailPlaceholder: View {
-    var body: some View {
-        ContentUnavailableView(
-            "LeadForge Settings",
-            systemImage: "gearshape",
-            description: Text("API, appearance, and usage details are shown in the Settings workspace.")
-        )
     }
 }
 

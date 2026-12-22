@@ -25,7 +25,7 @@ struct LeadInboxView: View {
 
     private var inboxToolbar: some View {
         HStack(spacing: 10) {
-            TextField("Search inbox", text: $viewModel.filters.searchText)
+            TextField("Filter by name", text: $viewModel.filters.searchText)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 240)
 
@@ -97,6 +97,11 @@ struct LeadInboxView: View {
             }
             .width(min: 140, ideal: 200)
 
+            TableColumn("Category") { lead in
+                Text(lead.searchKeyword ?? "—")
+            }
+            .width(min: 80, ideal: 110)
+
             TableColumn("Priority") { lead in
                 Text(lead.priorityScore.rawValue)
             }
@@ -128,6 +133,7 @@ struct LeadInboxView: View {
             }
             .width(min: 90, ideal: 120)
         }
+        .tableStyle(.inset)
         .onChange(of: viewModel.selectedLeadIDs) { _, ids in
             if let first = ids.first, ids.count == 1 || viewModel.selectedLeadID == nil || !ids.contains(viewModel.selectedLeadID ?? "") {
                 viewModel.selectedLeadID = first
@@ -175,6 +181,9 @@ struct LeadCompactRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 8) {
+                if let category = lead.searchKeyword, !category.isEmpty {
+                    Text(category)
+                }
                 Text(lead.websiteType.displayLabel)
                 Text("\(lead.websiteQualityScore)/100")
                 Text(lead.outreachStatus.rawValue)

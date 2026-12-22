@@ -4,30 +4,16 @@ struct CRMSidebarView: View {
     @Bindable var viewModel: AppViewModel
 
     var body: some View {
-        List(selection: $viewModel.destination) {
-            ForEach(CRMSidebarSection.allCases) { section in
-                Section(section.title) {
-                    ForEach(section.destinations) { destination in
-                        NavigationLink(value: destination) {
-                            Label {
-                                HStack {
-                                    Text(destination.title)
-                                    Spacer()
-                                    if let count = badgeCount(for: destination) {
-                                        Text("\(count)")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
-                                            .monospacedDigit()
-                                    }
-                                }
-                            } icon: {
-                                Image(systemName: destination.systemImage)
-                            }
-                        }
-                        .tag(destination)
-                    }
-                }
+        Group {
+            #if os(macOS)
+            List(selection: $viewModel.destination) {
+                sidebarSections
             }
+            #else
+            List {
+                sidebarSections
+            }
+            #endif
         }
         .listStyle(.sidebar)
         .navigationTitle("LeadForge")
@@ -46,6 +32,37 @@ struct CRMSidebarView: View {
                 }
                 .padding(12)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var sidebarSections: some View {
+        ForEach(CRMSidebarSection.allCases) { section in
+            Section(section.title) {
+                ForEach(section.destinations) { destination in
+                    #if os(macOS)
+                    sidebarRow(destination)
+                        .tag(destination)
+                    #else
+                    Button {
+                        viewModel.destination = destination
+                    } label: {
+                        sidebarRow(destination)
+                    }
+                    .listRowBackground(viewModel.destination == destination ? Color.accentColor.opacity(0.15) : Color.clear)
+                    #endif
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sidebarRow(_ destination: CRMDestination) -> some View {
+        if let count = badgeCount(for: destination) {
+            Label(destination.title, systemImage: destination.systemImage)
+                .badge(count)
+        } else {
+            Label(destination.title, systemImage: destination.systemImage)
         }
     }
 

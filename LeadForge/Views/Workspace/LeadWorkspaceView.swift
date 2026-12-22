@@ -102,6 +102,9 @@ struct LeadWorkspaceView: View {
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(LeadForgeTheme.primaryText)
 
+            LabeledContent("Category", value: lead.searchKeyword?.isEmpty == false ? lead.searchKeyword! : "—")
+            LabeledContent("Pipeline", value: lead.outreachStatus.rawValue)
+
             HStack(spacing: 8) {
                 BadgeView(
                     text: lead.manualPriority ? "\(lead.priorityScore.rawValue) (manual)" : lead.priorityScore.rawValue,
@@ -123,9 +126,12 @@ struct LeadWorkspaceView: View {
                 .labelsHidden()
             }
 
-            Text(lead.address ?? "-")
-                .foregroundStyle(LeadForgeTheme.mutedText)
-                .fixedSize(horizontal: false, vertical: true)
+            LabeledContent("Address", value: lead.address ?? "—")
+            LabeledContent("Website", value: lead.displayWebsite.isEmpty ? "—" : lead.displayWebsite)
+            LabeledContent("Google Maps", value: {
+                let maps = lead.googleMapsURL ?? ""
+                return maps.isEmpty ? "—" : maps
+            }())
 
             HStack(spacing: 8) {
                 Text("Phone")
