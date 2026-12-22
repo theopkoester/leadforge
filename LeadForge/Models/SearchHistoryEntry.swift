@@ -44,6 +44,12 @@ struct PendingSearchEntry: Identifiable, Sendable {
     }
 }
 
+struct QueuedLeadSearch: Equatable, Sendable {
+    var keyword: String
+    var city: String
+    var state: String
+}
+
 struct SearchFormState: Equatable, Sendable {
     var keyword: String = "roofing"
     var city: String = "Lakeland"

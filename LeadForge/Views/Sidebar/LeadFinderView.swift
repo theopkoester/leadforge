@@ -7,8 +7,11 @@ struct LeadFinderView: View {
         Form {
             Section("Search") {
                 TextField("Business type", text: $viewModel.searchForm.keyword, prompt: Text("e.g. roofing, plumbing"))
+                    .onSubmit(submitSearch)
                 TextField("City", text: $viewModel.searchForm.city, prompt: Text("Lakeland"))
+                    .onSubmit(submitSearch)
                 TextField("State", text: $viewModel.searchForm.state, prompt: Text("FL"))
+                    .onSubmit(submitSearch)
             }
 
             Section("Google Places") {
@@ -33,7 +36,6 @@ struct LeadFinderView: View {
                 Button(viewModel.isSearching ? "Searching…" : "Run Search") {
                     Task { await viewModel.runSearch() }
                 }
-                .disabled(viewModel.isSearching)
                 .keyboardShortcut(.return, modifiers: .command)
 
                 Button("Refresh Leads") {
@@ -49,6 +51,11 @@ struct LeadFinderView: View {
                     Text("Waiting for the LeadFinder API to finish discovery and website scoring.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if viewModel.queuedSearchCount > 0 {
+                        Text(viewModel.queuedSearchCount == 1 ? "1 search queued" : "\(viewModel.queuedSearchCount) searches queued")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
 
@@ -93,6 +100,10 @@ struct LeadFinderView: View {
                 }
             }
         }
+    }
+
+    private func submitSearch() {
+        Task { await viewModel.runSearch() }
     }
 }
 

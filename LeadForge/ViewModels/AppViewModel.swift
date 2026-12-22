@@ -31,7 +31,10 @@ final class AppViewModel {
     var dialerPoolIDs: Set<String>?
     var dialerFilterHoldMessage: String?
     var debugPresentDialerFilters = false
+    var queuedSearchCount = 0
     private var outcomeAttemptIDs: [String: String] = [:]
+    private var searchRunnerActive = false
+    private var queuedSearches: [QueuedLeadSearch] = []
 
     init(store: APILeadStore = APILeadStore()) {
         backing = .api(store)
@@ -131,7 +134,7 @@ final class AppViewModel {
         }
     }
     var pendingSearch: PendingSearchEntry? { store.pendingSearch }
-    var isSearching: Bool { store.isSearching }
+    var isSearching: Bool { store.isSearching || searchRunnerActive }
 
     var selectedLeadID: String? {
         get { store.selectedLeadID }
@@ -267,6 +270,31 @@ final class AppViewModel {
             showSearchValidationAlert = true
             return
         }
+        let request = QueuedLeadSearch(keyword: keyword, city: city, state: state)
+        searchForm.keyword = ""
+        if searchRunnerActive {
+            queuedSearches.append(request)
+            queuedSearchCount = queuedSearches.count
+            return
+        }
+        searchRunnerActive = true
+        defer {
+            searchRunnerActive = false
+            queuedSearchCount = queuedSearches.count
+        }
+        await executeSearch(request)
+        while !queuedSearches.isEmpty {
+            let next = queuedSearches.removeFirst()
+            queuedSearchCount = queuedSearches.count
+            await executeSearch(next)
+        }
+    }
+
+    private func executeSearch(_ request: QueuedLeadSearch) async {
+        let visible = searchForm
+        searchForm.keyword = request.keyword
+        searchForm.city = request.city
+        searchForm.state = request.state
         lastError = nil
         lastSearchSummary = nil
         do {
@@ -280,6 +308,16 @@ final class AppViewModel {
         } catch {
             lastError = formatError(error)
         }
+        searchForm.keyword = visible.keyword
+        searchForm.city = visible.city
+        searchForm.state = visible.state
+    }
+
+    var debugMaxConcurrentSearches: Int {
+        if case .mock(let store) = backing {
+            return store.maxConcurrentSearches
+        }
+        return 0
     }
 
     func refreshLeads() async {

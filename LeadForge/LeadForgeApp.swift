@@ -15,7 +15,9 @@ struct LeadForgeApp: App {
                     await viewModel.loadOnLaunch()
                     applyLaunchDestinationIfNeeded()
                     await applyLaunchDialerActionsIfNeeded()
+                    await applyLaunchFindLeadsSubmitIfNeeded()
                     writeLaunchDialerStateIfNeeded()
+                    writeLaunchFindLeadsStateIfNeeded()
                     await captureLaunchScreenshotIfNeeded()
                 }
         }
@@ -42,7 +44,7 @@ struct LeadForgeApp: App {
                     Task { await viewModel.runSearch() }
                 }
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(viewModel.isSearching || viewModel.destination == .powerDialer)
+                .disabled(viewModel.destination == .powerDialer)
 
                 Button("Refresh Leads") {
                     Task { await viewModel.refreshLeads() }
@@ -257,6 +259,66 @@ struct LeadForgeApp: App {
         try? await Task.sleep(for: .milliseconds(300))
         NSApp.terminate(nil)
         #endif
+        #endif
+    }
+
+    private func applyLaunchFindLeadsSubmitIfNeeded() async {
+        #if DEBUG
+        let emptySubmit = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_EMPTY"]
+        let filledSubmit = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_SUBMIT"]
+        let queuedSubmit = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_QUEUE"]
+        guard emptySubmit == "1" || filledSubmit == "1" || queuedSubmit == "1" else { return }
+        viewModel.destination = .findLeads
+        if emptySubmit == "1" {
+            viewModel.searchForm.keyword = ""
+            viewModel.searchForm.city = ""
+            viewModel.searchForm.state = ""
+            await viewModel.runSearch()
+            return
+        }
+        viewModel.searchForm.keyword = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_KEYWORD"] ?? "plumbing"
+        viewModel.searchForm.city = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_CITY"] ?? "Tampa"
+        viewModel.searchForm.state = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_STATE"] ?? "FL"
+        if queuedSubmit == "1" {
+            let first = Task { await viewModel.runSearch() }
+            try? await Task.sleep(for: .milliseconds(80))
+            viewModel.searchForm.keyword = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_QUEUE_KEYWORD"] ?? "electrical"
+            viewModel.searchForm.city = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_QUEUE_CITY"] ?? "Orlando"
+            viewModel.searchForm.state = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_QUEUE_STATE"] ?? "FL"
+            await viewModel.runSearch()
+            await first.value
+            return
+        }
+        await viewModel.runSearch()
+        #endif
+    }
+
+    private func writeLaunchFindLeadsStateIfNeeded() {
+        #if DEBUG
+        guard let path = ProcessInfo.processInfo.environment["LEADFORGE_FIND_LEADS_STATE_PATH"], !path.isEmpty else { return }
+        let latest = viewModel.searchHistory.first
+        let payload: [String: Any] = [
+            "keyword": viewModel.searchForm.keyword,
+            "city": viewModel.searchForm.city,
+            "state": viewModel.searchForm.state,
+            "showSearchValidationAlert": viewModel.showSearchValidationAlert,
+            "isSearching": viewModel.isSearching,
+            "lastSearchSummary": viewModel.lastSearchSummary ?? "",
+            "lastError": viewModel.lastError ?? "",
+            "historyCount": viewModel.searchHistory.count,
+            "latestKeyword": latest?.keyword ?? "",
+            "latestCity": latest?.city ?? "",
+            "latestState": latest?.state ?? "",
+            "latestResultCount": latest?.resultCount ?? 0,
+            "historyKeywords": viewModel.searchHistory.map(\.keyword),
+            "historyCities": viewModel.searchHistory.map(\.city),
+            "queuedSearchCount": viewModel.queuedSearchCount,
+            "maxConcurrentSearches": viewModel.debugMaxConcurrentSearches,
+            "mock": !viewModel.usesAPI
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: URL(fileURLWithPath: path))
+        }
         #endif
     }
 }

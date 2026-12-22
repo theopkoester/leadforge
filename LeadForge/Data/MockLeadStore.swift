@@ -18,6 +18,8 @@ final class MockLeadStore: LeadStore {
     var searchForm = SearchFormState()
     var placesUsage: PlacesUsage?
     var usesCallQueueAPI: Bool { false }
+    var maxConcurrentSearches = 0
+    private var activeSearchCount = 0
 
     var filteredLeads: [Business] {
         let filtered = LeadFiltering.apply(leads, filters: filters)
@@ -65,11 +67,14 @@ final class MockLeadStore: LeadStore {
             useSampleData: searchForm.useSampleData
         )
         isSearching = true
+        activeSearchCount += 1
+        maxConcurrentSearches = max(maxConcurrentSearches, activeSearchCount)
         filters.searchKeyword = keyword
         filters.city = city
         filters.state = state
 
-        try? await Task.sleep(for: .milliseconds(500))
+        let delayMS = Int(ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SEARCH_DELAY_MS"] ?? "") ?? 500
+        try? await Task.sleep(for: .milliseconds(delayMS))
 
         let newLeads = SampleData.makeLeads(keyword: keyword, city: city, state: state, limit: searchForm.limit)
         let existingKeys = Set(leads.filter { !$0.archived }.map(\.dedupeKey))
@@ -83,6 +88,7 @@ final class MockLeadStore: LeadStore {
         upsertHistory(keyword: keyword, city: city, state: state, resultCount: newLeads.count)
         pendingSearch = nil
         isSearching = false
+        activeSearchCount = max(activeSearchCount - 1, 0)
         searchForm.keyword = ""
         ensureSelection()
     }
