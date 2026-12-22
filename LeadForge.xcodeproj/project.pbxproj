@@ -52,6 +52,7 @@
 		C10000000000000000000050 /* SearchHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000050 /* SearchHistoryView.swift */; };
 		C10000000000000000000051 /* CallOutcome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000051 /* CallOutcome.swift */; };
 		C10000000000000000000052 /* DialerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000052 /* DialerSession.swift */; };
+		C10000000000000000000067 /* DialerDailyStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000067 /* DialerDailyStats.swift */; };
 		C10000000000000000000053 /* EventSchedulingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* EventSchedulingService.swift */; };
 		C10000000000000000000054 /* CRMControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000054 /* CRMControls.swift */; };
 		C10000000000000000000055 /* LeadSelectableList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000055 /* LeadSelectableList.swift */; };
@@ -110,6 +111,7 @@
 		B10000000000000000000050 /* SearchHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryView.swift; sourceTree = "<group>"; };
 		B10000000000000000000051 /* CallOutcome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallOutcome.swift; sourceTree = "<group>"; };
 		B10000000000000000000052 /* DialerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DialerSession.swift; sourceTree = "<group>"; };
+		B10000000000000000000067 /* DialerDailyStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DialerDailyStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000053 /* EventSchedulingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSchedulingService.swift; sourceTree = "<group>"; };
 		B10000000000000000000054 /* CRMControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRMControls.swift; sourceTree = "<group>"; };
 		B10000000000000000000055 /* LeadSelectableList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadSelectableList.swift; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 				B10000000000000000000043 /* CRMDestination.swift */,
 				B10000000000000000000051 /* CallOutcome.swift */,
 				B10000000000000000000052 /* DialerSession.swift */,
+				B10000000000000000000067 /* DialerDailyStats.swift */,
 				B10000000000000000000062 /* CallQueueModels.swift */,
 			);
 			path = Models;
@@ -430,6 +433,7 @@
 				C10000000000000000000050 /* SearchHistoryView.swift in Sources */,
 				C10000000000000000000051 /* CallOutcome.swift in Sources */,
 				C10000000000000000000052 /* DialerSession.swift in Sources */,
+				C10000000000000000000067 /* DialerDailyStats.swift in Sources */,
 				C10000000000000000000053 /* EventSchedulingService.swift in Sources */,
 				C10000000000000000000054 /* CRMControls.swift in Sources */,
 				C10000000000000000000055 /* LeadSelectableList.swift in Sources */,

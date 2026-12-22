@@ -696,6 +696,7 @@ final class AppViewModel {
     }
 
     func startDialerSessionIfNeeded() {
+        syncDialerDailyStatsForCurrentDay()
         if dialerSession == nil || (dialerSession?.leadIDs.isEmpty ?? true) {
             startDialerSession()
         } else if let currentID = dialerSession?.currentLeadID {
@@ -758,6 +759,7 @@ final class AppViewModel {
     }
 
     func refreshDialerQueuePreservingSession() {
+        syncDialerDailyStatsForCurrentDay()
         guard var session = dialerSession else { return }
         let remaining = dialerQueueLeads.map(\.id)
         let currentID = session.currentLeadID
@@ -802,15 +804,31 @@ final class AppViewModel {
         if currentID != session.currentLeadID {
             lastError = nil
         }
+        persistDialerDailyStats()
     }
 
     private func beginDialerSession(with ids: [String]) {
         dialerFilterHoldMessage = nil
-        dialerSession = .start(leadIDs: ids)
-        if let first = ids.first {
-            selectLead(first)
+        let stats = DialerDailyStatsStore.load()
+        var sessionIDs = stats.completedIDs
+        sessionIDs.append(contentsOf: ids.filter { !sessionIDs.contains($0) })
+        var session = DialerSession.start(leadIDs: sessionIDs)
+        session.completedIDs = stats.completedIDs
+        session.skippedIDs = stats.skippedIDs
+        session.attempted = stats.attempted
+        session.reached = stats.reached
+        session.interested = stats.interested
+        if let firstOpen = sessionIDs.first(where: { !stats.completedIDs.contains($0) }),
+           let index = sessionIDs.firstIndex(of: firstOpen) {
+            session.currentIndex = index
+        }
+        session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        dialerSession = session
+        if let current = session.currentLeadID {
+            selectLead(current)
         }
         loadDialerNotesFromCurrentLead()
+        persistDialerDailyStats()
     }
 
     private func matchesDialerEligibilityScope(_ lead: Business) -> Bool {
@@ -835,6 +853,7 @@ final class AppViewModel {
     }
 
     func endDialerSession() {
+        persistDialerDailyStats()
         dialerSession = nil
     }
 
@@ -865,15 +884,18 @@ final class AppViewModel {
     }
 
     func recordDialerCallAttempt() {
+        syncDialerDailyStatsForCurrentDay()
         guard var session = dialerSession, let leadID = session.currentLeadID else { return }
         if session.lastCallLeadID != leadID {
             session.attempted += 1
             session.lastCallLeadID = leadID
             dialerSession = session
+            persistDialerDailyStats()
         }
     }
 
     func saveDialerOutcome() async throws {
+        syncDialerDailyStatsForCurrentDay()
         guard var session = dialerSession, let leadID = session.currentLeadID else {
             throw DialerError.noActiveLead
         }
@@ -899,6 +921,7 @@ final class AppViewModel {
         }
         dialerSession = session
         lastError = nil
+        persistDialerDailyStats()
         refreshDialerQueuePreservingSession()
     }
 
@@ -966,6 +989,7 @@ final class AppViewModel {
         session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
         lastError = nil
         dialerSession = session
+        persistDialerDailyStats()
         if let currentID = session.currentLeadID {
             selectLead(currentID)
         }
@@ -1074,6 +1098,42 @@ final class AppViewModel {
             }
         }
         dialerSession = session
+        persistDialerDailyStats()
+    }
+
+    func syncDialerDailyStatsForCurrentDay() {
+        let today = DialerDailyStatsStore.todayKey()
+        guard var session = dialerSession else { return }
+        if let stored = DialerDailyStatsStore.loadStored(),
+           stored.day == today,
+           stored.timeZone == DialerDailyStats.calendarTimeZoneIdentifier {
+            return
+        }
+        if DialerDailyStatsStore.loadStored() != nil {
+            session.attempted = 0
+            session.reached = 0
+            session.interested = 0
+            session.completedIDs = []
+            session.skippedIDs = []
+            session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+            dialerSession = session
+        }
+        persistDialerDailyStats()
+    }
+
+    private func persistDialerDailyStats() {
+        guard let session = dialerSession else { return }
+        let stats = DialerDailyStats(
+            day: DialerDailyStatsStore.todayKey(),
+            timeZone: DialerDailyStats.calendarTimeZoneIdentifier,
+            attempted: session.attempted,
+            reached: session.reached,
+            interested: session.interested,
+            remainingCount: session.remainingCount,
+            completedIDs: session.completedIDs,
+            skippedIDs: session.skippedIDs
+        )
+        DialerDailyStatsStore.save(stats)
     }
 
     private func outcomeID(for leadID: String, outcome: CallOutcome) -> String {

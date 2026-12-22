@@ -179,7 +179,7 @@ enum SampleData {
             let updated = daysAgo(max(0, template.14 - 1))
             let isArchived = template.13
             return Business(
-                id: UUID().uuidString,
+                id: "sample-\(city.lowercased())-\(state.lowercased())-\(keyword.lowercased())-\(index)",
                 name: template.0,
                 phone: template.1,
                 address: template.2,

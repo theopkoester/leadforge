@@ -94,6 +94,11 @@ struct LeadForgeApp: App {
             try? await Task.sleep(for: .milliseconds(800))
             return
         }
+        let recordAttempt = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_RECORD_ATTEMPT"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerRecordAttempt" }).dropFirst().first
+        if recordAttempt == "1" {
+            viewModel.recordDialerCallAttempt()
+        }
         let saveNext = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_SAVE_NEXT"]
             ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerSaveNext" }).dropFirst().first
         guard saveNext == "1" else { return }
@@ -115,6 +120,10 @@ struct LeadForgeApp: App {
             "currentSaved": session?.currentSaved ?? false,
             "lastError": viewModel.lastError ?? "",
             "remainingCount": session?.remainingCount ?? 0,
+            "attempted": session?.attempted ?? 0,
+            "reached": session?.reached ?? 0,
+            "interested": session?.interested ?? 0,
+            "statsDay": DialerDailyStatsStore.todayKey(),
             "mock": !viewModel.usesAPI
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
