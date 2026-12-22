@@ -7,149 +7,107 @@ struct LeadInboxView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             inboxToolbar
-            ActiveFilterPillsRow(viewModel: viewModel)
+            ActiveFilterPillsRow(viewModel: viewModel, scope: .inbox)
                 .padding(.horizontal, 12)
                 .padding(.vertical, viewModel.filters.hasActiveInboxFilters ? 8 : 0)
+            inboxSessionActions
             if viewModel.filteredLeads.isEmpty {
                 emptyState
             } else {
-                leadTable
+                LeadSelectableList(
+                    leads: viewModel.filteredLeads,
+                    selectedLeadID: $viewModel.selectedLeadID
+                ) { lead in
+                    HStack(alignment: .top, spacing: 8) {
+                        Button {
+                            viewModel.toggleInboxLeadSelection(lead.id)
+                        } label: {
+                            Image(systemName: viewModel.selectedLeadIDs.contains(lead.id) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(viewModel.selectedLeadID == lead.id ? Color.white : LeadForgeTheme.selectedAccent)
+                        }
+                        .buttonStyle(.plain)
+                        LeadCompactRow(lead: lead)
+                    }
+                }
             }
         }
+        .background(LeadForgeTheme.listBackground)
         .navigationTitle("Lead Inbox")
         .sheet(isPresented: $showFilterSheet) {
-            InboxFilterSheet(viewModel: viewModel)
+            InboxFilterSheet(viewModel: viewModel, scope: .inbox)
         }
         .toolbar { inboxCommands }
     }
 
     private var inboxToolbar: some View {
-        HStack(spacing: 10) {
-            TextField("Filter by name", text: $viewModel.filters.searchText)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 240)
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Search leads", text: $viewModel.filters.searchText)
+                .textFieldStyle(LeadForgeTextFieldStyle())
 
-            Picker("Sort", selection: $viewModel.sortOption) {
-                ForEach(LeadSortOption.allCases) { option in
-                    Text(option.label).tag(option)
+            HStack(spacing: 8) {
+                Button {
+                    showFilterSheet = true
+                } label: {
+                    Label("Filters", systemImage: "line.3.horizontal.decrease")
                 }
-            }
-            .frame(maxWidth: 220)
+                .buttonStyle(SecondaryButtonStyle())
 
-            Spacer()
+                Menu {
+                    ForEach(LeadSortOption.allCases) { option in
+                        Button(option.label) {
+                            viewModel.sortOption = option
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(viewModel.sortOption.label)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2)
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                }
+                .menuStyle(.borderlessButton)
 
-            Text("\(viewModel.filteredLeads.count) lead\(viewModel.filteredLeads.count == 1 ? "" : "s")")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+                Spacer(minLength: 4)
 
-            if viewModel.selectedLeadIDs.count > 1 {
-                Text("\(viewModel.selectedLeadIDs.count) selected")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("\(viewModel.filteredLeads.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(LeadForgeTheme.mutedText)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
+    }
+
+    private var inboxSessionActions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button("Add selected to Power Dialer") {
+                viewModel.addSelectedLeadsToDialerSession()
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.selectedLeadIDs.isEmpty)
+
+            Button("Start Dialer from filtered results") {
+                viewModel.startDialerSessionFromInboxResults()
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(viewModel.filteredLeads.isEmpty)
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     @ToolbarContentBuilder
     private var inboxCommands: some ToolbarContent {
         ToolbarItemGroup {
             Button {
-                showFilterSheet = true
-            } label: {
-                Label("Filter", systemImage: "line.3.horizontal.decrease.circle")
-            }
-            .platformHelp("Filter leads")
-
-            Button {
                 Task { await viewModel.refreshLeads() }
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
             .disabled(viewModel.isLoading || viewModel.isSearching)
-
-            if let lead = viewModel.selectedLead, viewModel.destination == .inbox {
-                Button {
-                    Task { _ = await PlatformPhone.placeCall(to: lead.phone ?? "") }
-                } label: {
-                    Label("Call", systemImage: "phone")
-                }
-                .disabled((lead.phone ?? "").isEmpty)
-
-                Button {
-                    viewModel.archiveLead(lead.id)
-                } label: {
-                    Label("Archive", systemImage: "archivebox")
-                }
-            }
         }
-    }
-
-    @ViewBuilder
-    private var leadTable: some View {
-        #if os(macOS)
-        Table(viewModel.filteredLeads, selection: $viewModel.selectedLeadIDs) {
-            TableColumn("Name") { lead in
-                Text(lead.name)
-                    .fontWeight(.medium)
-            }
-            .width(min: 140, ideal: 200)
-
-            TableColumn("Category") { lead in
-                Text(lead.searchKeyword ?? "—")
-            }
-            .width(min: 80, ideal: 110)
-
-            TableColumn("Priority") { lead in
-                Text(lead.priorityScore.rawValue)
-            }
-            .width(min: 70, ideal: 90)
-
-            TableColumn("Website") { lead in
-                Text(lead.websiteType.displayLabel)
-            }
-            .width(min: 90, ideal: 120)
-
-            TableColumn("Score") { lead in
-                Text("\(lead.websiteQualityScore)")
-                    .monospacedDigit()
-            }
-            .width(min: 50, ideal: 60)
-
-            TableColumn("Status") { lead in
-                Text(lead.outreachStatus.rawValue)
-            }
-            .width(min: 90, ideal: 130)
-
-            TableColumn("Phone") { lead in
-                Text(lead.phone ?? "—")
-            }
-            .width(min: 100, ideal: 130)
-
-            TableColumn("Location") { lead in
-                Text([lead.city, lead.state].compactMap { $0 }.joined(separator: ", "))
-            }
-            .width(min: 90, ideal: 120)
-        }
-        .tableStyle(.inset)
-        .onChange(of: viewModel.selectedLeadIDs) { _, ids in
-            if let first = ids.first, ids.count == 1 || viewModel.selectedLeadID == nil || !ids.contains(viewModel.selectedLeadID ?? "") {
-                viewModel.selectedLeadID = first
-            } else if ids.isEmpty {
-                viewModel.selectedLeadID = viewModel.filteredLeads.first?.id
-            } else if let selected = viewModel.selectedLeadID, ids.contains(selected) {
-                viewModel.selectedLeadID = selected
-            }
-        }
-        #else
-        List(viewModel.filteredLeads, selection: $viewModel.selectedLeadID) { lead in
-            LeadCompactRow(lead: lead)
-                .tag(lead.id)
-        }
-        .listStyle(.plain)
-        #endif
     }
 
     private var emptyState: some View {
@@ -166,31 +124,34 @@ struct LeadInboxView: View {
 
 struct LeadCompactRow: View {
     let lead: Business
+    @Environment(\.leadRowSelected) private var isSelected
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(lead.name)
-                    .font(.headline)
-                Spacer()
-                Text(lead.priorityScore.rawValue)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.white : LeadForgeTheme.primaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                CompactStatusChip(
+                    text: LeadFormatting.contactStatusLabel(lead),
+                    variant: lead.contacted ? lead.outreachStatus.badgeVariant : .neutral
+                )
             }
-            Text(LeadFormatting.leadMeta(lead))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                if let category = lead.searchKeyword, !category.isEmpty {
-                    Text(category)
-                }
-                Text(lead.websiteType.displayLabel)
-                Text("\(lead.websiteQualityScore)/100")
-                Text(lead.outreachStatus.rawValue)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+
+            Text(LeadFormatting.categoryLocation(lead))
+                .font(.system(size: 11))
+                .foregroundStyle(isSelected ? Color.white.opacity(0.86) : LeadForgeTheme.mutedText)
+                .lineLimit(1)
+
+            CompactStatusChip(
+                text: lead.websiteType.displayLabel,
+                variant: LeadFormatting.websiteBadgeVariant(lead)
+            )
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }

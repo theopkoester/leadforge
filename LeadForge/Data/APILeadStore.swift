@@ -17,6 +17,7 @@ final class APILeadStore: LeadStore {
     var selectedLeadID: String?
     var searchForm: SearchFormState = SearchFormState()
     var placesUsage: PlacesUsage?
+    private(set) var usesCallQueueAPI = false
 
     private var leadWriteGeneration: [String: UInt64] = [:]
 
@@ -48,7 +49,27 @@ final class APILeadStore: LeadStore {
         let apiFilters = LeadFilters(archived: filters.archived ?? false)
         let dtos = try await apiClient.fetchAllLeads(filters: apiFilters)
         leads = dtos.map { LeadMapper.mapLead($0) }
+        updateContractAvailability(from: dtos)
         ensureSelection()
+    }
+
+    func probeCallQueueAPI() async {
+        do {
+            if try await apiClient.probeCallSettings() != nil {
+                usesCallQueueAPI = true
+            }
+        } catch {
+            // Keep the last known contract state if the probe fails for a reason other than 404.
+        }
+        if leads.contains(where: \.serverCallContractPresent) {
+            usesCallQueueAPI = true
+        }
+    }
+
+    private func updateContractAvailability(from dtos: [LeadDTO]) {
+        if dtos.contains(where: \.hasCallQueueContract) {
+            usesCallQueueAPI = true
+        }
     }
 
     func refreshArchivedLeads() async throws {
@@ -215,7 +236,8 @@ final class APILeadStore: LeadStore {
         status: OutreachStatus,
         nextAction: NextAction?,
         followUpDate: Date?
-    ) {
+    ) async throws {
+        let previous = leads.first(where: { $0.id == leadID })
         let generation = beginLeadWrite(for: leadID)
         mutateLead(leadID) { lead in
             lead.outreachStatus = status
@@ -230,19 +252,215 @@ final class APILeadStore: LeadStore {
 
         let contacted = leads.first(where: { $0.id == leadID })?.contacted
 
-        Task {
-            do {
-                let patch = LeadPatch(
-                    outreachStatus: status.rawValue,
-                    contacted: contacted,
-                    nextAction: nextAction?.rawValue,
-                    followUpDate: followUpDate
-                )
-                let updated = try await apiClient.patchLead(id: leadID, patch: patch)
-                applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
-            } catch {
-                print("APILeadStore.updateOutreachState failed:", error)
+        do {
+            let patch = LeadPatch(
+                outreachStatus: status.rawValue,
+                contacted: contacted,
+                nextAction: nextAction?.rawValue,
+                followUpDate: followUpDate
+            )
+            let updated = try await apiClient.patchLead(id: leadID, patch: patch)
+            applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+        } catch {
+            if let previous {
+                upsertMappedLead(previous)
             }
+            throw error
+        }
+    }
+
+    func updateLeadContact(
+        leadID: String,
+        phone: String?,
+        email: String?,
+        contactName: String?
+    ) async throws {
+        guard usesCallQueueAPI else {
+            throw LeadFinderAPIClient.APIError.validation(
+                message: "The current LeadFinder API does not store phone, email, or contact name yet."
+            )
+        }
+
+        let previous = leads.first(where: { $0.id == leadID })
+            ?? archivedLeads.first(where: { $0.id == leadID })
+        let generation = beginLeadWrite(for: leadID)
+
+        do {
+            let patch = LeadPatch(phone: phone, email: email, contactName: contactName)
+            let updated = try await apiClient.patchLead(id: leadID, patch: patch)
+            let mapped = LeadMapper.mapLead(updated)
+            if !updated.hasCallQueueContract && mapped.email == nil && phone != nil {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API ignored the contact update."
+                )
+            }
+            if let email, mapped.email != email {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not persist the confirmed email."
+                )
+            }
+            if let contactName, (mapped.contactName ?? "") != contactName {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not persist the contact name."
+                )
+            }
+            if let phone {
+                let expected = phone.filter(\.isNumber)
+                let echoed = (mapped.phone ?? "").filter(\.isNumber)
+                if echoed != expected {
+                    throw LeadFinderAPIClient.APIError.validation(
+                        message: "The API did not persist the phone number."
+                    )
+                }
+            }
+            applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+        } catch {
+            if let previous {
+                upsertMappedLead(previous)
+            }
+            throw error
+        }
+    }
+
+    func recordCallOutcome(
+        leadID: String,
+        outcome: CallOutcome,
+        outcomeID: String,
+        notes: String,
+        occurredAt: Date,
+        email: String?,
+        contactName: String?,
+        callbackAt: Date?,
+        cooldownHours: Int?
+    ) async throws {
+        guard usesCallQueueAPI else {
+            throw LeadFinderAPIClient.APIError.validation(
+                message: "The current LeadFinder API does not accept call outcomes yet."
+            )
+        }
+
+        let previous = leads.first(where: { $0.id == leadID })
+            ?? archivedLeads.first(where: { $0.id == leadID })
+        let alreadyRecorded = previous?.callOutcomeIDs.contains(outcomeID) == true
+        let previousAttemptCount = previous?.attemptCount
+        let generation = beginLeadWrite(for: leadID)
+
+        do {
+            let payload = CallOutcomeCreateRequest(
+                outcome: outcome.rawValue,
+                outcomeId: outcomeID,
+                notes: notes,
+                occurredAt: occurredAt,
+                email: email,
+                contactName: contactName,
+                callbackAt: callbackAt,
+                cooldownHours: cooldownHours
+            )
+            let updated = try await apiClient.recordCallOutcome(leadId: leadID, payload: payload)
+            guard updated.hasCallQueueContract else {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not return call-outcome fields after saving."
+                )
+            }
+            let mapped = LeadMapper.mapLead(updated)
+            if !mapped.callOutcomeIDs.contains(outcomeID) {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not persist this call outcome."
+                )
+            }
+            if mapped.lastOutcomeRaw != outcome.rawValue && !alreadyRecorded {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not persist the call outcome."
+                )
+            }
+            if alreadyRecorded, let previousAttemptCount, let mappedCount = mapped.attemptCount,
+               mappedCount > previousAttemptCount {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API recorded a duplicate call attempt."
+                )
+            }
+            if outcome == .interested {
+                let confirmed = email?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if mapped.email != confirmed {
+                    throw LeadFinderAPIClient.APIError.validation(
+                        message: "The API did not persist the confirmed email."
+                    )
+                }
+            }
+            if outcome == .wrongNumber, mapped.phoneValid != false {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not mark the phone invalid."
+                )
+            }
+            applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+        } catch {
+            if let previous {
+                upsertMappedLead(previous)
+            }
+            throw error
+        }
+    }
+
+    func fetchCallQueue(category: CallQueueCategory, overrideEarly: Bool) async throws -> [Business] {
+        guard usesCallQueueAPI else {
+            throw LeadFinderAPIClient.APIError.notFound
+        }
+        let dtos = try await apiClient.fetchAllCallQueue(
+            category: category.rawValue,
+            overrideEarly: overrideEarly
+        )
+        updateContractAvailability(from: dtos)
+        let mapped = dtos.map { LeadMapper.mapLead($0) }
+        for lead in mapped {
+            upsertMappedLead(lead)
+        }
+        return mapped
+    }
+
+    func reactivateCallLead(leadID: String) async throws {
+        guard usesCallQueueAPI else {
+            throw LeadFinderAPIClient.APIError.notFound
+        }
+        let previous = leads.first(where: { $0.id == leadID })
+            ?? archivedLeads.first(where: { $0.id == leadID })
+        let generation = beginLeadWrite(for: leadID)
+        do {
+            let updated = try await apiClient.reactivateLead(id: leadID)
+            guard updated.hasCallQueueContract else {
+                throw LeadFinderAPIClient.APIError.validation(
+                    message: "The API did not return call-queue fields after reactivation."
+                )
+            }
+            applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+        } catch {
+            if let previous {
+                upsertMappedLead(previous)
+            }
+            throw error
+        }
+    }
+
+    func fetchServerCallSettings() async throws -> CallingSettingsDTO? {
+        try await apiClient.probeCallSettings()
+    }
+
+    func saveServerCallSettings(_ settings: CallQueueSettings) async throws {
+        guard usesCallQueueAPI else {
+            throw LeadFinderAPIClient.APIError.notFound
+        }
+        let patch = CallingSettingsPatch(
+            noAnswerCooldownHours: settings.noAnswerHours,
+            voicemailCooldownHours: settings.voicemailHours,
+            maxUnansweredAttempts: settings.maxUnansweredAttempts,
+            includeMaxUnansweredAttempts: true
+        )
+        let saved = try await apiClient.patchCallSettings(patch)
+        if saved.noAnswerCooldownHours != settings.noAnswerHours
+            || saved.voicemailCooldownHours != settings.voicemailHours
+            || saved.maxUnansweredAttempts != settings.maxUnansweredAttempts {
+            throw LeadFinderAPIClient.APIError.validation(
+                message: "The API did not persist the calling settings."
+            )
         }
     }
 
@@ -251,7 +469,9 @@ final class APILeadStore: LeadStore {
         actionType: OutreachActionType,
         notes: String,
         occurredAt: Date
-    ) {
+    ) async throws {
+        let previous = leads.first(where: { $0.id == leadID })
+            ?? archivedLeads.first(where: { $0.id == leadID })
         let generation = beginLeadWrite(for: leadID)
         mutateLead(leadID) { lead in
             let placeholder = OutreachAction(
@@ -264,19 +484,20 @@ final class APILeadStore: LeadStore {
             applyOutreachSideEffects(to: &lead, actionType: actionType)
         }
 
-        Task {
-            do {
-                let req = OutreachActionCreateRequest(
-                    actionType: actionType.rawValue,
-                    notes: notes,
-                    occurredAt: occurredAt,
-                    actionId: nil
-                )
-                let updated = try await apiClient.addOutreachAction(leadId: leadID, payload: req)
-                applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
-            } catch {
-                print("APILeadStore.logOutreachAction failed:", error)
+        do {
+            let req = OutreachActionCreateRequest(
+                actionType: actionType.rawValue,
+                notes: notes,
+                occurredAt: occurredAt,
+                actionId: nil
+            )
+            let updated = try await apiClient.addOutreachAction(leadId: leadID, payload: req)
+            applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+        } catch {
+            if let previous {
+                upsertMappedLead(previous)
             }
+            throw error
         }
     }
 

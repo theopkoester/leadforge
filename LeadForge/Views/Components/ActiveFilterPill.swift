@@ -31,19 +31,25 @@ struct ActiveFilterPill: View {
 
 struct ActiveFilterPillsRow: View {
     @Bindable var viewModel: AppViewModel
+    var scope: LeadFilterScope = .inbox
 
     var body: some View {
-        let tokens = viewModel.filters.activeInboxFilterTokens
+        let filters = viewModel.filters(for: scope)
+        let tokens = filters.activeInboxFilterTokens
         if !tokens.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(tokens) { token in
-                        ActiveFilterPill(label: viewModel.filters.label(for: token)) {
-                            var updated = viewModel.filters
+                        ActiveFilterPill(label: filters.label(for: token)) {
+                            var updated = viewModel.filters(for: scope)
                             updated.clear(token)
-                            viewModel.filters = updated
+                            viewModel.setFilters(updated, for: scope)
                         }
                     }
+                    Button("Clear Filters") {
+                        viewModel.clearFilters(for: scope)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
                 }
                 .padding(.vertical, 2)
             }

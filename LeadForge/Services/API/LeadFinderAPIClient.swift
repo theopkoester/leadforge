@@ -181,6 +181,67 @@ final actor LeadFinderAPIClient {
         try await request(method: "PATCH", path: "leads/\(id)", body: patch)
     }
 
+    // MARK: - Call queue
+
+    func probeCallSettings() async throws -> CallingSettingsDTO? {
+        do {
+            return try await fetchCallSettings()
+        } catch APIError.notFound {
+            return nil
+        }
+    }
+
+    func fetchCallSettings() async throws -> CallingSettingsDTO {
+        try await request(method: "GET", path: "call-settings")
+    }
+
+    func patchCallSettings(_ patch: CallingSettingsPatch) async throws -> CallingSettingsDTO {
+        try await request(method: "PATCH", path: "call-settings", body: patch)
+    }
+
+    func fetchCallQueue(
+        category: String,
+        page: Int,
+        pageSize: Int = APIConfiguration.defaultPageSize,
+        overrideEarly: Bool
+    ) async throws -> CallQueueResponseDTO {
+        try await request(
+            method: "GET",
+            path: "call-queue",
+            queryItems: [
+                URLQueryItem(name: "category", value: category),
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "page_size", value: String(min(pageSize, 100))),
+                URLQueryItem(name: "override_early", value: overrideEarly ? "true" : "false")
+            ]
+        )
+    }
+
+    func fetchAllCallQueue(category: String, overrideEarly: Bool) async throws -> [LeadDTO] {
+        var page = 1
+        var all: [LeadDTO] = []
+        while true {
+            let pageResult = try await fetchCallQueue(
+                category: category,
+                page: page,
+                pageSize: APIConfiguration.defaultPageSize,
+                overrideEarly: overrideEarly
+            )
+            all.append(contentsOf: pageResult.items)
+            if !pageResult.hasNextPage { break }
+            page += 1
+        }
+        return all
+    }
+
+    func recordCallOutcome(leadId: String, payload: CallOutcomeCreateRequest) async throws -> LeadDTO {
+        try await request(method: "POST", path: "leads/\(leadId)/call-outcomes", body: payload)
+    }
+
+    func reactivateLead(id: String) async throws -> LeadDTO {
+        try await request(method: "POST", path: "leads/\(id)/reactivate")
+    }
+
     // MARK: - Usage
 
     func fetchPlacesUsage() async throws -> PlacesUsageDTO {

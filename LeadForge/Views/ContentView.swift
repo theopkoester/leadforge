@@ -5,82 +5,62 @@ struct ContentView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        Group {
-            #if os(iOS)
-            iPadLayout
-            #else
-            macLayout
-            #endif
-        }
-        .overlay { loadingOverlay }
-        .overlay(alignment: .top) { errorBanner }
-        .alert("Missing Search Criteria", isPresented: $viewModel.showSearchValidationAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Enter business type, city, and state.")
-        }
-        .onChange(of: viewModel.destination) { _, destination in
-            if destination == .archived {
-                Task { await viewModel.refreshArchivedLeads() }
+        splitLayout
+            .tint(LeadForgeTheme.selectedAccent)
+            .overlay { loadingOverlay }
+            .overlay(alignment: .top) { errorBanner }
+            .alert("Missing Search Criteria", isPresented: $viewModel.showSearchValidationAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Enter business type, city, and state.")
             }
-        }
+            .onOpenURL { url in
+                viewModel.openLeadDeepLink(url)
+            }
+            .onChange(of: viewModel.destination) { _, destination in
+                if destination == .archived {
+                    Task { await viewModel.refreshArchivedLeads() }
+                }
+                if destination == .powerDialer {
+                    Task {
+                        if viewModel.usesCallQueueAPI {
+                            try? await viewModel.refreshCallQueues()
+                        }
+                        viewModel.startDialerSessionIfNeeded()
+                    }
+                }
+            }
     }
 
-    private var macLayout: some View {
+    private var splitLayout: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             CRMSidebarView(viewModel: viewModel)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+                .navigationSplitViewColumnWidth(
+                    min: 200,
+                    ideal: LeadForgeTheme.sidebarWidth,
+                    max: 220
+                )
         } content: {
             destinationContent
-                .navigationSplitViewColumnWidth(min: 320, ideal: 460, max: 720)
+                .navigationSplitViewColumnWidth(
+                    min: 300,
+                    ideal: viewModel.destination == .powerDialer ? 390 : LeadForgeTheme.listWidth,
+                    max: viewModel.destination == .powerDialer ? 440 : 360
+                )
         } detail: {
             destinationDetail
         }
         .navigationSplitViewStyle(.balanced)
+        .background(LeadForgeTheme.appBackground)
     }
-
-    #if os(iOS)
-    private var iPadLayout: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            CRMSidebarView(viewModel: viewModel)
-        } detail: {
-            iPadDestination
-        }
-        .navigationSplitViewStyle(.balanced)
-    }
-
-    @ViewBuilder
-    private var iPadDestination: some View {
-        switch viewModel.destination {
-        case .inbox, .today, .callQueue, .archived:
-            NavigationSplitView {
-                destinationContent
-            } detail: {
-                LeadWorkspaceView(viewModel: viewModel)
-            }
-        case .pipeline:
-            NavigationSplitView {
-                SalesPipelineView(viewModel: viewModel)
-            } detail: {
-                LeadWorkspaceView(viewModel: viewModel)
-            }
-        case .findLeads, .searchHistory, .settings:
-            destinationContent
-        }
-    }
-    #endif
 
     @ViewBuilder
     private var destinationContent: some View {
         switch viewModel.destination {
-        case .today:
-            TodayView(viewModel: viewModel)
         case .inbox:
             LeadInboxView(viewModel: viewModel)
-        case .callQueue:
-            CallQueueView(viewModel: viewModel)
-        case .pipeline:
-            SalesPipelineView(viewModel: viewModel)
+        case .powerDialer:
+            PowerDialerQueueView(viewModel: viewModel)
         case .findLeads:
             LeadFinderView(viewModel: viewModel)
         case .searchHistory:
@@ -95,8 +75,10 @@ struct ContentView: View {
     @ViewBuilder
     private var destinationDetail: some View {
         switch viewModel.destination {
-        case .today, .inbox, .callQueue, .pipeline, .archived:
+        case .inbox, .archived:
             LeadWorkspaceView(viewModel: viewModel)
+        case .powerDialer:
+            PowerDialerView(viewModel: viewModel)
         case .findLeads:
             FindLeadsResultsView(viewModel: viewModel)
         case .searchHistory:

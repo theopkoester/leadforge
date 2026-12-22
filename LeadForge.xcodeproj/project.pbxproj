@@ -50,6 +50,17 @@
 		C10000000000000000000048 /* ArchivedLeadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000048 /* ArchivedLeadsView.swift */; };
 		C10000000000000000000049 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000049 /* SettingsView.swift */; };
 		C10000000000000000000050 /* SearchHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000050 /* SearchHistoryView.swift */; };
+		C10000000000000000000051 /* CallOutcome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000051 /* CallOutcome.swift */; };
+		C10000000000000000000052 /* DialerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000052 /* DialerSession.swift */; };
+		C10000000000000000000053 /* EventSchedulingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* EventSchedulingService.swift */; };
+		C10000000000000000000054 /* CRMControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000054 /* CRMControls.swift */; };
+		C10000000000000000000055 /* LeadSelectableList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000055 /* LeadSelectableList.swift */; };
+		C10000000000000000000056 /* PowerDialerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000056 /* PowerDialerView.swift */; };
+		C10000000000000000000057 /* EventKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000000000000000000057 /* EventKit.framework */; };
+		C10000000000000000000062 /* CallQueueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000062 /* CallQueueModels.swift */; };
+		C10000000000000000000063 /* CallEligibilityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000063 /* CallEligibilityService.swift */; };
+		C10000000000000000000064 /* OutcomeFollowUpSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000064 /* OutcomeFollowUpSheet.swift */; };
+		C10000000000000000000066 /* CallAPIDTO.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000066 /* CallAPIDTO.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -97,6 +108,19 @@
 		B10000000000000000000048 /* ArchivedLeadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchivedLeadsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000049 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000050 /* SearchHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryView.swift; sourceTree = "<group>"; };
+		B10000000000000000000051 /* CallOutcome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallOutcome.swift; sourceTree = "<group>"; };
+		B10000000000000000000052 /* DialerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DialerSession.swift; sourceTree = "<group>"; };
+		B10000000000000000000053 /* EventSchedulingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventSchedulingService.swift; sourceTree = "<group>"; };
+		B10000000000000000000054 /* CRMControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRMControls.swift; sourceTree = "<group>"; };
+		B10000000000000000000055 /* LeadSelectableList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeadSelectableList.swift; sourceTree = "<group>"; };
+		B10000000000000000000056 /* PowerDialerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerDialerView.swift; sourceTree = "<group>"; };
+		B10000000000000000000057 /* EventKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = EventKit.framework; path = System/Library/Frameworks/EventKit.framework; sourceTree = SDKROOT; };
+		B10000000000000000000058 /* LeadForge.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LeadForge.entitlements; sourceTree = "<group>"; };
+		B10000000000000000000062 /* CallQueueModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallQueueModels.swift; sourceTree = "<group>"; };
+		B10000000000000000000063 /* CallEligibilityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallEligibilityService.swift; sourceTree = "<group>"; };
+		B10000000000000000000064 /* OutcomeFollowUpSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutcomeFollowUpSheet.swift; sourceTree = "<group>"; };
+		B10000000000000000000066 /* CallAPIDTO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallAPIDTO.swift; sourceTree = "<group>"; };
+		B10000000000000000000065 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,6 +128,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C10000000000000000000057 /* EventKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +147,8 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000001 /* LeadForgeApp.swift */,
+				B10000000000000000000058 /* LeadForge.entitlements */,
+				B10000000000000000000065 /* Info.plist */,
 				B10000000000000000000018 /* Assets.xcassets */,
 				D10000000000000000000001 /* Models */,
 				D10000000000000000000002 /* Data */,
@@ -151,6 +178,9 @@
 				B10000000000000000000005 /* SearchHistoryEntry.swift */,
 				B10000000000000000000006 /* WebsiteAnalysis.swift */,
 				B10000000000000000000043 /* CRMDestination.swift */,
+				B10000000000000000000051 /* CallOutcome.swift */,
+				B10000000000000000000052 /* DialerSession.swift */,
+				B10000000000000000000062 /* CallQueueModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -162,6 +192,7 @@
 				B10000000000000000000034 /* LeadDTO.swift */,
 				B10000000000000000000035 /* SearchDTO.swift */,
 				B10000000000000000000036 /* Requests.swift */,
+				B10000000000000000000066 /* CallAPIDTO.swift */,
 			);
 			path = API;
 			sourceTree = "<group>";
@@ -191,6 +222,8 @@
 				D10000000000000000000013 /* API */,
 				B10000000000000000000010 /* LeadFormatting.swift */,
 				B10000000000000000000020 /* PlatformServices.swift */,
+				B10000000000000000000053 /* EventSchedulingService.swift */,
+				B10000000000000000000063 /* CallEligibilityService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -255,6 +288,8 @@
 				B10000000000000000000045 /* TodayView.swift */,
 				B10000000000000000000046 /* CallQueueView.swift */,
 				B10000000000000000000047 /* SalesPipelineView.swift */,
+				B10000000000000000000056 /* PowerDialerView.swift */,
+				B10000000000000000000064 /* OutcomeFollowUpSheet.swift */,
 			);
 			path = Workspace;
 			sourceTree = "<group>";
@@ -276,6 +311,8 @@
 				B10000000000000000000021 /* LeadFinderOverlay.swift */,
 				B10000000000000000000022 /* IPadNavigationToolbar.swift */,
 				B10000000000000000000040 /* ActiveFilterPill.swift */,
+				B10000000000000000000054 /* CRMControls.swift */,
+				B10000000000000000000055 /* LeadSelectableList.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -391,6 +428,16 @@
 				C10000000000000000000048 /* ArchivedLeadsView.swift in Sources */,
 				C10000000000000000000049 /* SettingsView.swift in Sources */,
 				C10000000000000000000050 /* SearchHistoryView.swift in Sources */,
+				C10000000000000000000051 /* CallOutcome.swift in Sources */,
+				C10000000000000000000052 /* DialerSession.swift in Sources */,
+				C10000000000000000000053 /* EventSchedulingService.swift in Sources */,
+				C10000000000000000000054 /* CRMControls.swift in Sources */,
+				C10000000000000000000055 /* LeadSelectableList.swift in Sources */,
+				C10000000000000000000056 /* PowerDialerView.swift in Sources */,
+				C10000000000000000000062 /* CallQueueModels.swift in Sources */,
+				C10000000000000000000063 /* CallEligibilityService.swift in Sources */,
+				C10000000000000000000064 /* OutcomeFollowUpSheet.swift in Sources */,
+				C10000000000000000000066 /* CallAPIDTO.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -527,8 +574,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9P4YNRM8C2;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LeadForge/LeadForge.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LeadForge/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = LeadForge;
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "LeadForge needs calendar access to schedule meetings for leads.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "LeadForge needs calendar access to schedule meetings for leads.";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "LeadForge needs Reminders access to create follow-up reminders for leads.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "LeadForge needs Reminders access to create follow-up reminders for leads.";
 				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = NSApplication;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -563,8 +616,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9P4YNRM8C2;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = LeadForge/LeadForge.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LeadForge/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = LeadForge;
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "LeadForge needs calendar access to schedule meetings for leads.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "LeadForge needs calendar access to schedule meetings for leads.";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "LeadForge needs Reminders access to create follow-up reminders for leads.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "LeadForge needs Reminders access to create follow-up reminders for leads.";
 				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = NSApplication;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;

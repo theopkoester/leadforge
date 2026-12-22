@@ -104,7 +104,18 @@ struct OutreachAction: Identifiable, Codable, Hashable, Sendable {
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         apiActionId = try container.decodeIfPresent(String.self, forKey: .apiActionId) ?? ""
         let typeRaw = try container.decode(String.self, forKey: .actionType)
-        actionType = OutreachActionType(rawValue: typeRaw) ?? .other
+        if let mapped = OutreachActionType(rawValue: typeRaw) {
+            actionType = mapped
+        } else if typeRaw.compare("No Answer", options: .caseInsensitive) == .orderedSame
+                    || typeRaw.compare("Left Voicemail", options: .caseInsensitive) == .orderedSame
+                    || typeRaw.compare("Not Interested", options: .caseInsensitive) == .orderedSame
+                    || typeRaw.compare("Interested", options: .caseInsensitive) == .orderedSame
+                    || typeRaw.compare("Requested Callback", options: .caseInsensitive) == .orderedSame
+                    || typeRaw.compare("Wrong Number", options: .caseInsensitive) == .orderedSame {
+            actionType = typeRaw.compare("Left Voicemail", options: .caseInsensitive) == .orderedSame ? .voicemail : .other
+        } else {
+            actionType = .other
+        }
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
         occurredAt = try container.decodeIfPresent(Date.self, forKey: .occurredAt) ?? Date()
     }

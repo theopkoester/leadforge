@@ -3,8 +3,61 @@ import Foundation
 enum LeadFormatting {
     static func leadMeta(_ lead: Business) -> String {
         let phone = lead.phone ?? "No phone"
+        let location = locationLabel(lead)
+        return "\(phone)  |  \(location)"
+    }
+
+    static func locationLabel(_ lead: Business) -> String {
         let location = [lead.city, lead.state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        return "\(phone)  |  \(location.isEmpty ? "No location" : location)"
+        return location.isEmpty ? "No location" : location
+    }
+
+    static func categoryLocation(_ lead: Business) -> String {
+        let category = {
+            let keyword = lead.searchKeyword?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return keyword.isEmpty ? "Uncategorized" : keyword
+        }()
+        return "\(category) · \(locationLabel(lead))"
+    }
+
+    static func contactStatusLabel(_ lead: Business) -> String {
+        lead.contacted ? lead.outreachStatus.rawValue : "Not contacted"
+    }
+
+    static func mapsURL(for lead: Business) -> URL? {
+        if let raw = lead.googleMapsURL, let url = URL(string: raw), !raw.isEmpty {
+            return url
+        }
+        let query = [lead.name, lead.address, lead.city, lead.state]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        guard !query.isEmpty,
+              let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        return URL(string: "https://maps.apple.com/?q=\(encoded)")
+    }
+
+    static func compactAuditSummary(_ lead: Business) -> String {
+        websiteSummary(lead)
+    }
+
+    static func storedWebsiteURL(for lead: Business) -> URL? {
+        let raw = lead.displayWebsite.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        if let url = URL(string: raw), url.scheme != nil {
+            return url
+        }
+        return URL(string: "https://\(raw)")
+    }
+
+    static func storedMapsURL(for lead: Business) -> URL? {
+        guard let raw = lead.googleMapsURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        return URL(string: raw)
     }
 
     static func websiteSummary(_ lead: Business) -> String {

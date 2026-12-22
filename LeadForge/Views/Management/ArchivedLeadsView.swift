@@ -12,19 +12,22 @@ struct ArchivedLeadsView: View {
                     description: Text("Archived businesses stay hidden from the inbox, including future searches.")
                 )
             } else {
-                List(viewModel.archivedLeads, selection: $viewModel.selectedLeadID) { lead in
+                LeadSelectableList(
+                    leads: viewModel.archivedLeads,
+                    selectedLeadID: $viewModel.selectedLeadID
+                ) { lead in
                     HStack {
                         LeadCompactRow(lead: lead)
-                        Spacer()
                         Button("Restore") {
                             viewModel.unarchiveLead(lead.id)
                         }
+                        .buttonStyle(SecondaryButtonStyle())
                     }
-                    .tag(lead.id)
                 }
             }
         }
-        .navigationTitle("Archived Leads")
+        .background(LeadForgeTheme.listBackground)
+        .navigationTitle("Archived")
         .toolbar {
             ToolbarItem {
                 Button("Refresh") {

@@ -1,10 +1,8 @@
 import Foundation
 
 enum CRMDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case today
     case inbox
-    case callQueue
-    case pipeline
+    case powerDialer
     case findLeads
     case searchHistory
     case archived
@@ -14,23 +12,19 @@ enum CRMDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .today: return "Today"
         case .inbox: return "Lead Inbox"
-        case .callQueue: return "Call Queue"
-        case .pipeline: return "Sales Pipeline"
+        case .powerDialer: return "Power Dialer"
         case .findLeads: return "Find Leads"
         case .searchHistory: return "Search History"
-        case .archived: return "Archived Leads"
+        case .archived: return "Archived"
         case .settings: return "Settings"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .today: return "sun.max"
         case .inbox: return "tray.full"
-        case .callQueue: return "phone.arrow.up.right"
-        case .pipeline: return "rectangle.split.3x1"
+        case .powerDialer: return "phone.connection"
         case .findLeads: return "magnifyingglass"
         case .searchHistory: return "clock.arrow.circlepath"
         case .archived: return "archivebox"
@@ -40,7 +34,7 @@ enum CRMDestination: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var section: CRMSidebarSection {
         switch self {
-        case .today, .inbox, .callQueue, .pipeline:
+        case .inbox, .powerDialer:
             return .workspace
         case .findLeads, .searchHistory:
             return .discovery
@@ -68,4 +62,17 @@ enum CRMSidebarSection: String, CaseIterable, Identifiable, Sendable {
     var destinations: [CRMDestination] {
         CRMDestination.allCases.filter { $0.section == self }
     }
+}
+
+enum LeadFilterScope: String, Sendable {
+    case inbox
+    case dialer
+}
+
+enum DialerEligibilityScope: String, CaseIterable, Identifiable, Sendable {
+    case allEligible = "All eligible"
+    case neverContacted = "Never contacted"
+    case eligibleRetries = "Eligible retries"
+
+    var id: String { rawValue }
 }

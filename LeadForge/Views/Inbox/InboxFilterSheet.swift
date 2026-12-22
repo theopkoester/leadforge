@@ -2,19 +2,20 @@ import SwiftUI
 
 struct InboxFilterSheet: View {
     @Bindable var viewModel: AppViewModel
+    var scope: LeadFilterScope = .inbox
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("Business name, phone, or notes", text: $viewModel.filters.searchText)
+                    TextField("Business name, phone, or notes", text: filterBinding(\.searchText))
                 }
 
                 Section("Category") {
-                    TextField("Category", text: $viewModel.filters.searchKeyword, prompt: Text("e.g. roofing"))
+                    TextField("Category", text: filterBinding(\.searchKeyword), prompt: Text("e.g. roofing"))
                     if !viewModel.inboxCategories.isEmpty {
-                        Picker("Known categories", selection: categorySelection) {
+                        Picker("Known categories", selection: filterBinding(\.searchKeyword)) {
                             Text("Any category").tag("")
                             ForEach(viewModel.inboxCategories, id: \.self) { category in
                                 Text(category).tag(category)
@@ -24,8 +25,8 @@ struct InboxFilterSheet: View {
                 }
 
                 Section("Location") {
-                    TextField("City", text: $viewModel.filters.city)
-                    TextField("State", text: $viewModel.filters.state)
+                    TextField("City", text: filterBinding(\.city))
+                    TextField("State", text: filterBinding(\.state))
                 }
 
                 Section("Website Quality") {
@@ -35,7 +36,7 @@ struct InboxFilterSheet: View {
                             Text(type.displayLabel).tag(Optional(type))
                         }
                     }
-                    Picker("Quality", selection: $viewModel.filters.websiteQuality) {
+                    Picker("Quality", selection: filterBinding(\.websiteQuality)) {
                         ForEach(WebsiteQualityBand.allCases) { band in
                             Text(band.label).tag(band)
                         }
@@ -43,7 +44,7 @@ struct InboxFilterSheet: View {
                 }
 
                 Section("Priority") {
-                    Picker("Priority", selection: prioritySelection) {
+                    Picker("Priority", selection: optionalBinding(\.priorityScore)) {
                         Text("Any priority").tag(Optional<Priority>.none)
                         ForEach(Priority.allCases) { priority in
                             Text(priority.rawValue).tag(Optional(priority))
@@ -52,7 +53,7 @@ struct InboxFilterSheet: View {
                 }
 
                 Section("Contact Status") {
-                    Picker("Contact", selection: contactSelection) {
+                    Picker("Contact", selection: optionalBinding(\.contacted)) {
                         Text("Any").tag(Optional<Bool>.none)
                         Text("Contacted").tag(Optional(true))
                         Text("Not contacted").tag(Optional(false))
@@ -60,7 +61,7 @@ struct InboxFilterSheet: View {
                 }
 
                 Section("Pipeline Status") {
-                    Picker("Pipeline", selection: pipelineSelection) {
+                    Picker("Pipeline", selection: optionalBinding(\.outreachStatus)) {
                         Text("Any status").tag(Optional<OutreachStatus>.none)
                         ForEach(OutreachStatus.allCases) { status in
                             Text(status.rawValue).tag(Optional(status))
@@ -69,15 +70,15 @@ struct InboxFilterSheet: View {
                 }
 
                 Section("Saved Views") {
-                    Button("New Leads") { viewModel.applyNewLeadsView() }
-                    Button("Hot Leads") { viewModel.applyHotLeadsView() }
-                    Button("Follow-Up Needed") { viewModel.applyFollowUpView() }
-                    Toggle("Recently added", isOn: $viewModel.filters.recentlyAdded)
+                    Button("New Leads") { viewModel.applyNewLeadsView(for: scope) }
+                    Button("Hot Leads") { viewModel.applyHotLeadsView(for: scope) }
+                    Button("Follow-Up Needed") { viewModel.applyFollowUpView(for: scope) }
+                    Toggle("Recently added", isOn: filterBinding(\.recentlyAdded))
                 }
 
                 Section {
                     Button("Clear All Filters", role: .destructive) {
-                        viewModel.clearFilters()
+                        viewModel.clearFilters(for: scope)
                     }
                 }
             }
@@ -97,41 +98,30 @@ struct InboxFilterSheet: View {
         #endif
     }
 
-    private var categorySelection: Binding<String> {
+    private func filterBinding<Value>(_ keyPath: WritableKeyPath<LeadFilters, Value>) -> Binding<Value> {
         Binding(
-            get: { viewModel.filters.searchKeyword },
-            set: { viewModel.filters.searchKeyword = $0 }
-        )
-    }
-
-    private var websiteTypeSelection: Binding<WebsiteType?> {
-        Binding(
-            get: { viewModel.filters.websiteType },
-            set: {
-                viewModel.filters.websiteType = $0
-                viewModel.filters.hasWebsite = nil
+            get: { viewModel.filters(for: scope)[keyPath: keyPath] },
+            set: { newValue in
+                var updated = viewModel.filters(for: scope)
+                updated[keyPath: keyPath] = newValue
+                viewModel.setFilters(updated, for: scope)
             }
         )
     }
 
-    private var prioritySelection: Binding<Priority?> {
-        Binding(
-            get: { viewModel.filters.priorityScore },
-            set: { viewModel.filters.priorityScore = $0 }
-        )
+    private func optionalBinding<Value>(_ keyPath: WritableKeyPath<LeadFilters, Value?>) -> Binding<Value?> {
+        filterBinding(keyPath)
     }
 
-    private var contactSelection: Binding<Bool?> {
+    private var websiteTypeSelection: Binding<WebsiteType?> {
         Binding(
-            get: { viewModel.filters.contacted },
-            set: { viewModel.filters.contacted = $0 }
-        )
-    }
-
-    private var pipelineSelection: Binding<OutreachStatus?> {
-        Binding(
-            get: { viewModel.filters.outreachStatus },
-            set: { viewModel.filters.outreachStatus = $0 }
+            get: { viewModel.filters(for: scope).websiteType },
+            set: {
+                var updated = viewModel.filters(for: scope)
+                updated.websiteType = $0
+                updated.hasWebsite = nil
+                viewModel.setFilters(updated, for: scope)
+            }
         )
     }
 }

@@ -17,6 +17,7 @@ final class MockLeadStore: LeadStore {
     var selectedLeadID: String?
     var searchForm = SearchFormState()
     var placesUsage: PlacesUsage?
+    var usesCallQueueAPI: Bool { false }
 
     var filteredLeads: [Business] {
         let filtered = LeadFiltering.apply(leads, filters: filters)
@@ -119,7 +120,7 @@ final class MockLeadStore: LeadStore {
         }
     }
 
-    func updateOutreachState(leadID: String, status: OutreachStatus, nextAction: NextAction?, followUpDate: Date?) {
+    func updateOutreachState(leadID: String, status: OutreachStatus, nextAction: NextAction?, followUpDate: Date?) async throws {
         mutateLead(leadID) { lead in
             lead.outreachStatus = status
             lead.nextAction = nextAction
@@ -130,12 +131,60 @@ final class MockLeadStore: LeadStore {
         }
     }
 
+    func probeCallQueueAPI() async {}
+
+    func updateLeadContact(
+        leadID: String,
+        phone: String?,
+        email: String?,
+        contactName: String?
+    ) async throws {
+        mutateLead(leadID) { lead in
+            if let phone { lead.phone = phone }
+            if let email { lead.email = email }
+            if let contactName { lead.contactName = contactName }
+        }
+    }
+
+    func recordCallOutcome(
+        leadID: String,
+        outcome: CallOutcome,
+        outcomeID: String,
+        notes: String,
+        occurredAt: Date,
+        email: String?,
+        contactName: String?,
+        callbackAt: Date?,
+        cooldownHours: Int?
+    ) async throws {
+        throw LeadFinderAPIClient.APIError.validation(
+            message: "The mock store does not record server call outcomes."
+        )
+    }
+
+    func fetchCallQueue(category: CallQueueCategory, overrideEarly: Bool) async throws -> [Business] {
+        throw LeadFinderAPIClient.APIError.notFound
+    }
+
+    func reactivateCallLead(leadID: String) async throws {
+        try await updateOutreachState(
+            leadID: leadID,
+            status: .contacted,
+            nextAction: .callDecisionMaker,
+            followUpDate: nil
+        )
+    }
+
+    func fetchServerCallSettings() async throws -> CallingSettingsDTO? { nil }
+
+    func saveServerCallSettings(_ settings: CallQueueSettings) async throws {}
+
     func logOutreachAction(
         leadID: String,
         actionType: OutreachActionType,
         notes: String,
         occurredAt: Date = Date()
-    ) {
+    ) async throws {
         mutateLead(leadID) { lead in
             lead.outreachHistory.append(
                 OutreachAction(

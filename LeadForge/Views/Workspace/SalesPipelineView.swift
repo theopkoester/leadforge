@@ -4,50 +4,45 @@ struct SalesPipelineView: View {
     @Bindable var viewModel: AppViewModel
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 12) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
                 ForEach(OutreachStatus.allCases) { status in
-                    pipelineColumn(status)
+                    pipelineSection(status)
                 }
             }
             .padding(12)
         }
+        .background(LeadForgeTheme.listBackground)
         .navigationTitle("Sales Pipeline")
     }
 
-    private func pipelineColumn(_ status: OutreachStatus) -> some View {
+    private func pipelineSection(_ status: OutreachStatus) -> some View {
         let leads = viewModel.leads(for: status)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(status.rawValue)
-                    .font(.headline)
+                CompactStatusChip(text: status.rawValue, variant: status.badgeVariant)
                 Spacer()
                 Text("\(leads.count)")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(LeadForgeTheme.mutedText)
             }
             if leads.isEmpty {
                 Text("No leads")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
+                    .foregroundStyle(LeadForgeTheme.mutedText)
             } else {
                 ForEach(leads) { lead in
                     Button {
                         viewModel.selectedLeadID = lead.id
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(lead.name)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text(lead.priorityScore.rawValue)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                        .background(viewModel.selectedLeadID == lead.id ? Color.accentColor.opacity(0.12) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        LeadCompactRow(lead: lead)
+                            .padding(8)
+                            .background(
+                                viewModel.selectedLeadID == lead.id
+                                    ? LeadForgeTheme.selectedRowFill.opacity(0.16)
+                                    : LeadForgeTheme.cardBackground
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: LeadForgeTheme.radiusSmall))
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -64,14 +59,6 @@ struct SalesPipelineView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .frame(width: 220, alignment: .topLeading)
-        .padding(10)
-        .background(.background)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.secondary.opacity(0.2), lineWidth: 1)
-        )
     }
 }
