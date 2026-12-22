@@ -103,13 +103,26 @@ struct LeadForgeApp: App {
             ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerSaveNext" }).dropFirst().first
         guard saveNext == "1" else { return }
         viewModel.selectDialerOutcome(.noAnswer)
-        try? await viewModel.saveAndAdvanceDialer()
+        viewModel.saveAndAdvanceDialer()
+        if let immediatePath = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_IMMEDIATE_STATE_PATH"], !immediatePath.isEmpty {
+            writeDialerState(to: immediatePath)
+        }
+        if ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_FAIL"] == "1"
+            || ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_DELAY_MS"] != nil {
+            try? await Task.sleep(for: .milliseconds(600))
+        }
         #endif
     }
 
     private func writeLaunchDialerStateIfNeeded() {
         #if DEBUG
         guard let path = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_STATE_PATH"], !path.isEmpty else { return }
+        writeDialerState(to: path)
+        #endif
+    }
+
+    private func writeDialerState(to path: String) {
+        #if DEBUG
         let session = viewModel.dialerSession
         let currentName = session?.currentLeadID.flatMap { viewModel.dialerLead(for: $0)?.name } ?? ""
         let completedNames = (session?.completedIDs ?? []).compactMap { viewModel.dialerLead(for: $0)?.name }

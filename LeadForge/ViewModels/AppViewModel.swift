@@ -894,20 +894,34 @@ final class AppViewModel {
         }
     }
 
-    func saveDialerOutcome() async throws {
+    func saveDialerOutcome() {
         syncDialerDailyStatsForCurrentDay()
         guard var session = dialerSession, let leadID = session.currentLeadID else {
-            throw DialerError.noActiveLead
-        }
-        guard let outcome = session.selectedOutcome else {
-            throw DialerError.missingOutcome
-        }
-        try await persistCallOutcome(for: leadID, outcome: outcome, extraNotes: session.notes)
-        if pendingFollowUp?.outreachAlreadySaved == false {
-            session.currentSaved = false
-            dialerSession = session
+            lastError = DialerError.noActiveLead.localizedDescription
             return
         }
+        guard let outcome = session.selectedOutcome else {
+            lastError = DialerError.missingOutcome.localizedDescription
+            return
+        }
+        let notes = session.notes
+        if outcome.requiresFollowUpPrompt {
+            pendingFollowUp = PendingOutcomeFollowUp(
+                leadID: leadID,
+                kind: outcome == .interested ? .interestedPreview : .requestedCallback,
+                outreachAlreadySaved: !usesCallQueueAPI,
+                outcomeID: outcomeID(for: leadID, outcome: outcome),
+                extraNotes: notes,
+                occurredAt: Date()
+            )
+            session.currentSaved = false
+            dialerSession = session
+            if !usesCallQueueAPI {
+                persistDialerOutcomeInBackground(leadID: leadID, outcome: outcome, extraNotes: notes)
+            }
+            return
+        }
+
         let alreadyCompleted = session.completedIDs.contains(leadID)
         session.currentSaved = true
         if !alreadyCompleted {
@@ -923,10 +937,11 @@ final class AppViewModel {
         lastError = nil
         persistDialerDailyStats()
         refreshDialerQueuePreservingSession()
+        persistDialerOutcomeInBackground(leadID: leadID, outcome: outcome, extraNotes: notes)
     }
 
-    func saveAndAdvanceDialer() async throws {
-        try await saveDialerOutcome()
+    func saveAndAdvanceDialer() {
+        saveDialerOutcome()
         if pendingFollowUp != nil {
             return
         }
@@ -945,12 +960,53 @@ final class AppViewModel {
             lastError = "Save the outreach outcome before moving to the next lead."
             return
         }
+        saveAndAdvanceDialer()
+    }
+
+    private func persistDialerOutcomeInBackground(leadID: String, outcome: CallOutcome, extraNotes: String) {
         Task {
             do {
-                try await saveAndAdvanceDialer()
+                try await persistSavedDialerOutcome(leadID: leadID, outcome: outcome, extraNotes: extraNotes)
             } catch {
-                lastError = error.localizedDescription
+                lastError = "Could not save the outreach outcome. \(error.localizedDescription)"
             }
+        }
+    }
+
+    private func persistSavedDialerOutcome(leadID: String, outcome: CallOutcome, extraNotes: String) async throws {
+        #if DEBUG
+        if let raw = ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_DELAY_MS"],
+           let delay = Int(raw), delay > 0 {
+            try await Task.sleep(for: .milliseconds(delay))
+        }
+        if ProcessInfo.processInfo.environment["LEADFORGE_MOCK_SAVE_FAIL"] == "1" {
+            throw DialerError.backgroundSaveFailed
+        }
+        #endif
+        if usesCallQueueAPI {
+            try await recordServerCallOutcome(
+                leadID: leadID,
+                outcome: outcome,
+                extraNotes: extraNotes,
+                email: nil,
+                contactName: nil,
+                callbackAt: nil
+            )
+            return
+        }
+        try await persistOutreachAction(
+            for: leadID,
+            actionType: outcome.persistedActionType,
+            notes: outcome.persistedNotes(extra: extraNotes)
+        )
+        if let status = outcome.resultingStatus {
+            let lead = store.leads.first { $0.id == leadID } ?? store.archivedLeads.first { $0.id == leadID }
+            try await store.updateOutreachState(
+                leadID: leadID,
+                status: status,
+                nextAction: outcome == .interested ? .sendWebsiteAudit : lead?.nextAction,
+                followUpDate: lead?.followUpDate
+            )
         }
     }
 
@@ -1073,6 +1129,7 @@ final class AppViewModel {
         case invalidEmail
         case invalidPhone
         case phoneStillInvalid
+        case backgroundSaveFailed
 
         var errorDescription: String? {
             switch self {
@@ -1081,6 +1138,7 @@ final class AppViewModel {
             case .invalidEmail: return "Enter a confirmed email address before creating the preview reminder."
             case .invalidPhone: return "Enter a corrected phone number."
             case .phoneStillInvalid: return "The API still marks this phone invalid. Save a different number."
+            case .backgroundSaveFailed: return "The mock save was set to fail."
             }
         }
     }

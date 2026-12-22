@@ -209,7 +209,6 @@ struct PowerDialerView: View {
     @State private var showMeetingSheet = false
     @State private var reminderDate = Date().addingTimeInterval(24 * 60 * 60)
     @State private var meetingDate = Date().addingTimeInterval(24 * 60 * 60)
-    @State private var isSaving = false
     #if os(macOS)
     @State private var keyMonitor: Any?
     #endif
@@ -286,13 +285,13 @@ struct PowerDialerView: View {
                 notesSection
                 actionRow(session)
                 Button {
-                    Task { await saveAndNext() }
+                    saveAndNext()
                 } label: {
                     Label("Save and Next", systemImage: "arrow.right.circle.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PrimaryButtonStyle(wide: true))
-                .disabled(session.isPaused || isSaving || session.selectedOutcome == nil)
+                .disabled(session.isPaused || session.selectedOutcome == nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
@@ -626,20 +625,13 @@ struct PowerDialerView: View {
         }
     }
 
-    private func saveAndNext() async {
-        isSaving = true
-        defer { isSaving = false }
-        do {
-            try await viewModel.saveAndAdvanceDialer()
-            notesText = viewModel.dialerSession?.notes ?? ""
-            if viewModel.pendingFollowUp != nil {
-                bannerMessage = "Finish the follow-up before advancing."
-            } else if !viewModel.callQueueSettings.automaticAdvancement {
-                bannerMessage = "Outcome saved. Advance when ready."
-            }
-        } catch {
-            viewModel.lastError = error.localizedDescription
-            bannerMessage = error.localizedDescription
+    private func saveAndNext() {
+        viewModel.saveAndAdvanceDialer()
+        notesText = viewModel.dialerSession?.notes ?? ""
+        if viewModel.pendingFollowUp != nil {
+            bannerMessage = "Finish the follow-up before advancing."
+        } else if !viewModel.callQueueSettings.automaticAdvancement {
+            bannerMessage = "Outcome saved. Advance when ready."
         }
     }
 
@@ -710,7 +702,7 @@ struct PowerDialerView: View {
 
         if event.modifierFlags.contains(.command) {
             if event.keyCode == 36 { // Return
-                Task { await saveAndNext() }
+                saveAndNext()
                 return true
             }
             if event.keyCode == 123 { // Left
