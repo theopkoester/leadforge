@@ -515,7 +515,7 @@ struct PowerDialerView: View {
         Button("Previous") { viewModel.previousDialerLead() }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(session.currentIndex == 0 || session.isPaused)
-        Button("Next") { viewModel.advanceDialer(requireSaved: true) }
+        Button("Next") { viewModel.requestDialerAdvance() }
             .buttonStyle(SecondaryButtonStyle())
             .disabled(session.isPaused)
         Button("Skip") { viewModel.skipDialerLead() }
@@ -718,11 +718,7 @@ struct PowerDialerView: View {
                 return true
             }
             if event.keyCode == 124 { // Right
-                if viewModel.dialerSession?.currentSaved == true {
-                    viewModel.advanceDialer(requireSaved: true)
-                } else {
-                    viewModel.skipDialerLead()
-                }
+                viewModel.requestDialerAdvance()
                 return true
             }
             return false

@@ -5,7 +5,7 @@ import AppKit
 
 @main
 struct LeadForgeApp: App {
-    @State private var viewModel = AppViewModel()
+    @State private var viewModel = LeadForgeApp.makeLaunchViewModel()
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +14,8 @@ struct LeadForgeApp: App {
                     applyLaunchDestinationIfNeeded()
                     await viewModel.loadOnLaunch()
                     applyLaunchDestinationIfNeeded()
+                    await applyLaunchDialerActionsIfNeeded()
+                    writeLaunchDialerStateIfNeeded()
                     await captureLaunchScreenshotIfNeeded()
                 }
         }
@@ -61,6 +63,62 @@ struct LeadForgeApp: App {
         if destination == .powerDialer {
             applyLaunchDialerFiltersIfNeeded()
             viewModel.startDialerSessionIfNeeded()
+        }
+        #endif
+    }
+
+    private static func makeLaunchViewModel() -> AppViewModel {
+        #if DEBUG
+        let mock = ProcessInfo.processInfo.environment["LEADFORGE_USE_MOCK"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeUseMock" }).dropFirst().first
+        if mock == "1" {
+            return AppViewModel.preview()
+        }
+        #endif
+        return AppViewModel()
+    }
+
+    private func applyLaunchDialerActionsIfNeeded() async {
+        #if DEBUG
+        let nextWithoutOutcome = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_NEXT_EMPTY"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerNextEmpty" }).dropFirst().first
+        if nextWithoutOutcome == "1" {
+            viewModel.requestDialerAdvance()
+            return
+        }
+        let nextWithOutcome = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_NEXT_OUTCOME"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerNextOutcome" }).dropFirst().first
+        if nextWithOutcome == "1" {
+            viewModel.selectDialerOutcome(.noAnswer)
+            viewModel.requestDialerAdvance()
+            try? await Task.sleep(for: .milliseconds(800))
+            return
+        }
+        let saveNext = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_SAVE_NEXT"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerSaveNext" }).dropFirst().first
+        guard saveNext == "1" else { return }
+        viewModel.selectDialerOutcome(.noAnswer)
+        try? await viewModel.saveAndAdvanceDialer()
+        #endif
+    }
+
+    private func writeLaunchDialerStateIfNeeded() {
+        #if DEBUG
+        guard let path = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_STATE_PATH"], !path.isEmpty else { return }
+        let session = viewModel.dialerSession
+        let currentName = session?.currentLeadID.flatMap { viewModel.dialerLead(for: $0)?.name } ?? ""
+        let completedNames = (session?.completedIDs ?? []).compactMap { viewModel.dialerLead(for: $0)?.name }
+        let payload: [String: Any] = [
+            "currentName": currentName,
+            "completedNames": completedNames,
+            "selectedOutcome": session?.selectedOutcome?.rawValue ?? "",
+            "currentSaved": session?.currentSaved ?? false,
+            "lastError": viewModel.lastError ?? "",
+            "remainingCount": session?.remainingCount ?? 0,
+            "mock": !viewModel.usesAPI
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: URL(fileURLWithPath: path))
         }
         #endif
     }

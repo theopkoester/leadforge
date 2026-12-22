@@ -762,9 +762,10 @@ final class AppViewModel {
         let remaining = dialerQueueLeads.map(\.id)
         let currentID = session.currentLeadID
         let currentMatches = currentID.map { remaining.contains($0) } ?? false
+        let currentCompleted = currentID.map { session.completedIDs.contains($0) } ?? false
         let unsaved = hasUnsavedDialerWork(session)
 
-        if let currentID, !currentMatches, unsaved {
+        if let currentID, !currentMatches, !currentCompleted, unsaved {
             var ids = session.completedIDs
             if !ids.contains(currentID) {
                 ids.append(currentID)
@@ -779,9 +780,12 @@ final class AppViewModel {
 
         dialerFilterHoldMessage = nil
         var ids = session.completedIDs
-        ids.append(contentsOf: remaining.filter { !session.completedIDs.contains($0) })
+        if let currentID, !ids.contains(currentID) {
+            ids.append(currentID)
+        }
+        ids.append(contentsOf: remaining.filter { !ids.contains($0) })
         session.leadIDs = ids
-        if let currentID, remaining.contains(currentID), let index = ids.firstIndex(of: currentID) {
+        if let currentID, let index = ids.firstIndex(of: currentID) {
             session.currentIndex = index
         } else if let next = remaining.first, let index = ids.firstIndex(of: next) {
             session.currentIndex = index
@@ -794,6 +798,9 @@ final class AppViewModel {
         if let current = session.currentLeadID {
             selectLead(current)
             loadDialerNotesFromCurrentLead()
+        }
+        if currentID != session.currentLeadID {
+            lastError = nil
         }
     }
 
@@ -891,6 +898,7 @@ final class AppViewModel {
             }
         }
         dialerSession = session
+        lastError = nil
         refreshDialerQueuePreservingSession()
     }
 
@@ -904,12 +912,32 @@ final class AppViewModel {
         }
     }
 
+    func requestDialerAdvance() {
+        guard let session = dialerSession else { return }
+        if session.currentSaved {
+            advanceDialer(requireSaved: true)
+            return
+        }
+        if session.selectedOutcome == nil {
+            lastError = "Save the outreach outcome before moving to the next lead."
+            return
+        }
+        Task {
+            do {
+                try await saveAndAdvanceDialer()
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+    }
+
     func advanceDialer(requireSaved: Bool) {
         guard var session = dialerSession else { return }
         if requireSaved && !session.currentSaved {
             lastError = "Save the outreach outcome before moving to the next lead."
             return
         }
+        lastError = nil
         if session.currentIndex + 1 < session.leadIDs.count {
             session.currentIndex += 1
         }
@@ -936,6 +964,7 @@ final class AppViewModel {
         }
         session.selectedOutcome = nil
         session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        lastError = nil
         dialerSession = session
         if let currentID = session.currentLeadID {
             selectLead(currentID)
@@ -948,6 +977,7 @@ final class AppViewModel {
         session.currentIndex -= 1
         session.selectedOutcome = nil
         session.currentSaved = session.currentLeadID.map { session.completedIDs.contains($0) } ?? false
+        lastError = nil
         dialerSession = session
         if let currentID = session.currentLeadID {
             selectLead(currentID)
@@ -960,6 +990,7 @@ final class AppViewModel {
         session.currentIndex = index
         session.selectedOutcome = nil
         session.currentSaved = session.completedIDs.contains(leadID)
+        lastError = nil
         dialerSession = session
         selectLead(leadID)
         loadDialerNotesFromCurrentLead()
