@@ -61,6 +61,9 @@ enum LeadFormatting {
     }
 
     static func websiteSummary(_ lead: Business) -> String {
+        if lead.websiteType == .unverified {
+            return "Website could not be verified. The site returned a bot block or challenge."
+        }
         guard let analysis = lead.websiteAnalysis, analysis.hasWebsite else {
             return "No website found. Strong fit for a web presence pitch."
         }
@@ -83,6 +86,9 @@ enum LeadFormatting {
     }
 
     static func websiteBadgeVariant(_ lead: Business) -> BadgeVariant {
+        if lead.websiteType == .unverified {
+            return .warning
+        }
         if !lead.hasWebsite || [.missing, .facebookOnly, .socialOnly, .broken].contains(lead.websiteType) {
             return .danger
         }
@@ -98,6 +104,9 @@ enum LeadFormatting {
     }
 
     static func auditSummary(_ lead: Business) -> String {
+        if lead.websiteType == .unverified {
+            return "- Website could not be verified\n- The site returned a bot block or challenge"
+        }
         guard let analysis = lead.websiteAnalysis, analysis.hasWebsite else {
             return "- No website found\n- Pitch a professional local website and quote request flow"
         }

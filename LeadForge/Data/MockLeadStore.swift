@@ -254,6 +254,19 @@ final class MockLeadStore: LeadStore {
         transform(&leads[index])
     }
 
+    #if DEBUG
+    func markLeadUnverifiedForDebug(_ leadID: String) {
+        mutateLead(leadID) { lead in
+            lead.websiteURL = nil
+            lead.websiteAnalysis = WebsiteAnalysis(
+                hasWebsite: false,
+                websiteType: .unverified,
+                loadError: "Bot block or challenge"
+            )
+        }
+    }
+    #endif
+
     private func upsertHistory(keyword: String, city: String, state: String, resultCount: Int) {
         if let index = searchHistory.firstIndex(where: {
             $0.keyword == keyword && $0.city == city && $0.state == state && $0.useSampleData == searchForm.useSampleData

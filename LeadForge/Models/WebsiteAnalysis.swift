@@ -6,6 +6,7 @@ enum WebsiteType: String, Codable, CaseIterable, Sendable {
     case socialOnly = "social-only"
     case broken
     case missingSSL = "missing-ssl"
+    case unverified
     case businessWebsite = "business-website"
 
     var displayLabel: String {
@@ -15,6 +16,7 @@ enum WebsiteType: String, Codable, CaseIterable, Sendable {
         case .socialOnly: return "Social Only"
         case .broken: return "Broken Site"
         case .missingSSL: return "No SSL"
+        case .unverified: return "Unverified"
         case .businessWebsite: return "Website Live"
         }
     }
@@ -23,11 +25,15 @@ enum WebsiteType: String, Codable, CaseIterable, Sendable {
         switch self {
         case .missing, .facebookOnly, .socialOnly, .broken:
             return .danger
-        case .missingSSL:
+        case .missingSSL, .unverified:
             return .warning
         case .businessWebsite:
             return .success
         }
+    }
+
+    static func parse(_ raw: String) -> WebsiteType? {
+        WebsiteType(rawValue: raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 }
 

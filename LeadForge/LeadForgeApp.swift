@@ -135,6 +135,23 @@ struct LeadForgeApp: App {
             viewModel.debugPresentDialerFilters = true
             try? await Task.sleep(for: .milliseconds(400))
         }
+        let unverifiedDialer = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_WEBSITE_UNVERIFIED"]
+        if unverifiedDialer == "1" {
+            var filters = viewModel.dialerFilters
+            filters.websiteTypes = [.unverified]
+            viewModel.setFilters(filters, for: .dialer)
+        }
+        let unverifiedInbox = ProcessInfo.processInfo.environment["LEADFORGE_INBOX_WEBSITE_UNVERIFIED"]
+        if unverifiedInbox == "1" {
+            var filters = viewModel.filters
+            filters.websiteTypes = [.unverified]
+            viewModel.setFilters(filters, for: .inbox)
+        }
+        let selectUnverified = ProcessInfo.processInfo.environment["LEADFORGE_SELECT_UNVERIFIED"]
+        if selectUnverified == "1",
+           let leadID = viewModel.store.leads.first(where: { $0.websiteType == .unverified })?.id {
+            viewModel.selectDialerLead(leadID)
+        }
         #endif
     }
 
@@ -159,7 +176,16 @@ struct LeadForgeApp: App {
         let dialerQueueNames = viewModel.dialerQueueLeads.map(\.name)
         let dialerWebsiteTypes = viewModel.dialerFilters.websiteTypes.map(\.displayLabel).sorted()
         let inboxWebsiteTypes = viewModel.filters.websiteTypes.map(\.displayLabel).sorted()
+        let unverifiedLead = viewModel.store.leads.first { $0.websiteType == .unverified }
         let payload: [String: Any] = [
+            "parsedUnverifiedLabel": WebsiteType.parse("unverified")?.displayLabel ?? "",
+            "unknownTypeMapsToMissing": WebsiteType.parse("not-a-real-type") == nil,
+            "unverifiedLeadName": unverifiedLead?.name ?? "",
+            "unverifiedChip": unverifiedLead?.websiteType.displayLabel ?? "",
+            "unverifiedSummary": unverifiedLead.map { LeadFormatting.compactAuditSummary($0) } ?? "",
+            "unverifiedAudit": unverifiedLead.map { LeadFormatting.auditSummary($0) } ?? "",
+            "unverifiedFilterLabels": WebsiteType.allCases.map(\.displayLabel),
+            "inboxFilteredNames": viewModel.filteredLeads.map(\.name),
             "currentName": currentName,
             "activeName": activeName,
             "completedNames": completedNames,

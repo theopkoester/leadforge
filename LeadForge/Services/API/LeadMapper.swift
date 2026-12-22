@@ -2,9 +2,12 @@ import Foundation
 
 enum LeadMapper {
     static func mapLead(_ dto: LeadDTO) -> Business {
-        let analysis = dto.websiteAnalysis.map { analysisDTO -> WebsiteAnalysis in
-            let websiteType = WebsiteType(rawValue: analysisDTO.websiteType) ?? .missing
-            return WebsiteAnalysis(
+        let analysis: WebsiteAnalysis?
+        if let analysisDTO = dto.websiteAnalysis {
+            let websiteType = WebsiteType.parse(analysisDTO.websiteType)
+                ?? WebsiteType.parse(dto.websiteType)
+                ?? .missing
+            analysis = WebsiteAnalysis(
                 url: analysisDTO.url,
                 hasWebsite: analysisDTO.hasWebsite,
                 websiteType: websiteType,
@@ -19,6 +22,14 @@ enum LeadMapper {
                 loadError: analysisDTO.loadError,
                 notes: analysisDTO.notes
             )
+        } else if let websiteType = WebsiteType.parse(dto.websiteType) {
+            analysis = WebsiteAnalysis(
+                url: dto.website,
+                hasWebsite: dto.hasWebsite,
+                websiteType: websiteType
+            )
+        } else {
+            analysis = nil
         }
 
         return Business(

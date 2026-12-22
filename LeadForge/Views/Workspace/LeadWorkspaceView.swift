@@ -176,13 +176,18 @@ struct LeadWorkspaceView: View {
             }
             labeled("Address", lead.address ?? "—")
             HStack(alignment: .top) {
-                labeled("Website", lead.displayWebsite.isEmpty ? "No website on file" : lead.displayWebsite)
+                labeled(
+                    "Website",
+                    lead.displayWebsite.isEmpty
+                        ? (lead.websiteType == .unverified ? "Unverified" : "No website on file")
+                        : lead.displayWebsite
+                )
                 Spacer()
                 if LeadFormatting.storedWebsiteURL(for: lead) != nil {
                     Button("Website") { openWebsite(lead) }
                         .buttonStyle(SecondaryButtonStyle())
                 } else {
-                    Text("No Website")
+                    Text(lead.websiteType == .unverified ? "Unverified" : "No Website")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(LeadForgeTheme.mutedText)
                 }

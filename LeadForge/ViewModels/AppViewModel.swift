@@ -1348,6 +1348,13 @@ final class AppViewModel {
 
 extension AppViewModel {
     static func preview() -> AppViewModel {
-        AppViewModel(mockStore: MockLeadStore())
+        let store = MockLeadStore()
+        #if DEBUG
+        let unverified = ProcessInfo.processInfo.environment["LEADFORGE_MOCK_UNVERIFIED"]
+        if unverified == "1", let leadID = store.leads.first(where: { !$0.archived })?.id {
+            store.markLeadUnverifiedForDebug(leadID)
+        }
+        #endif
+        return AppViewModel(mockStore: store)
     }
 }

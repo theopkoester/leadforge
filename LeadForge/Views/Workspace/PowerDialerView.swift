@@ -491,7 +491,7 @@ struct PowerDialerView: View {
                     }
                 }
             } else {
-                dialerLinkChrome(title: "No Website", enabled: false)
+                dialerLinkChrome(title: lead.websiteType == .unverified ? "Unverified" : "No Website", enabled: false)
                     .accessibilityAddTraits(.isStaticText)
             }
         }
