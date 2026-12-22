@@ -6,6 +6,7 @@ import AppKit
 struct PowerDialerQueueView: View {
     @Bindable var viewModel: AppViewModel
     @State private var showFilterSheet = false
+    @State private var completedExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,6 +51,19 @@ struct PowerDialerQueueView: View {
         }
         .onAppear {
             viewModel.startDialerSessionIfNeeded()
+            if viewModel.debugPresentDialerFilters {
+                showFilterSheet = true
+            }
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["LEADFORGE_DIALER_EXPAND_COMPLETED"] == "1" {
+                completedExpanded = true
+            }
+            #endif
+        }
+        .onChange(of: viewModel.debugPresentDialerFilters) { _, present in
+            if present {
+                showFilterSheet = true
+            }
         }
     }
 
@@ -140,8 +154,8 @@ struct PowerDialerQueueView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 queueSection(title: "Current", ids: currentQueueIDs(session), session: session, emptyText: nil)
-                queueSection(title: "Completed", ids: session.completedIDs, session: session, emptyText: "None yet")
                 queueSection(title: "Remaining", ids: remainingIDs(session), session: session, emptyText: "None")
+                completedQueueSection(session)
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 12)
@@ -163,6 +177,40 @@ struct PowerDialerQueueView: View {
     }
 
     @ViewBuilder
+    private func completedQueueSection(_ session: DialerSession) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                completedExpanded.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: completedExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("Completed")
+                        .font(.system(size: 11, weight: .semibold))
+                    Spacer(minLength: 4)
+                    Text("\(session.completedIDs.count)")
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                }
+                .foregroundStyle(LeadForgeTheme.fieldLabel)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(completedExpanded ? "Collapse Completed" : "Expand Completed")
+
+            if completedExpanded {
+                if session.completedIDs.isEmpty {
+                    Text("None yet")
+                        .font(.system(size: 11))
+                        .foregroundStyle(LeadForgeTheme.mutedText)
+                        .padding(.horizontal, 4)
+                } else {
+                    queueRows(ids: session.completedIDs, session: session)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func queueSection(title: String, ids: [String], session: DialerSession, emptyText: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
@@ -174,33 +222,38 @@ struct PowerDialerQueueView: View {
                     .foregroundStyle(LeadForgeTheme.mutedText)
                     .padding(.horizontal, 4)
             } else {
-                ForEach(ids, id: \.self) { id in
-                    if let lead = viewModel.dialerLead(for: id) {
-                        Button {
-                            viewModel.selectDialerLead(id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(lead.name)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(id == session.currentLeadID ? Color.white : LeadForgeTheme.primaryText)
-                                    .lineLimit(1)
-                                Text(LeadFormatting.categoryLocation(lead))
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(id == session.currentLeadID ? Color.white.opacity(0.86) : LeadForgeTheme.mutedText)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                            .background(
-                                id == session.currentLeadID
-                                    ? LeadForgeTheme.selectedRowFill
-                                    : LeadForgeTheme.cardBackground
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: LeadForgeTheme.radiusSmall))
-                        }
-                        .buttonStyle(.plain)
+                queueRows(ids: ids, session: session)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func queueRows(ids: [String], session: DialerSession) -> some View {
+        ForEach(ids, id: \.self) { id in
+            if let lead = viewModel.dialerLead(for: id) {
+                Button {
+                    viewModel.selectDialerLead(id)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lead.name)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(id == session.currentLeadID ? Color.white : LeadForgeTheme.primaryText)
+                            .lineLimit(1)
+                        Text(LeadFormatting.categoryLocation(lead))
+                            .font(.system(size: 11))
+                            .foregroundStyle(id == session.currentLeadID ? Color.white.opacity(0.86) : LeadForgeTheme.mutedText)
+                            .lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .background(
+                        id == session.currentLeadID
+                            ? LeadForgeTheme.selectedRowFill
+                            : LeadForgeTheme.cardBackground
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: LeadForgeTheme.radiusSmall))
                 }
+                .buttonStyle(.plain)
             }
         }
     }

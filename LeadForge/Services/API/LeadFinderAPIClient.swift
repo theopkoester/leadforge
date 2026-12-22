@@ -143,7 +143,7 @@ final actor LeadFinderAPIClient {
         ]
 
         if !filters.searchText.isEmpty { queryItems.append(URLQueryItem(name: "search_text", value: filters.searchText)) }
-        if !filters.searchKeyword.isEmpty { queryItems.append(URLQueryItem(name: "search_keyword", value: filters.searchKeyword)) }
+        if !filters.apiSearchKeyword.isEmpty { queryItems.append(URLQueryItem(name: "search_keyword", value: filters.apiSearchKeyword)) }
         if !filters.city.isEmpty { queryItems.append(URLQueryItem(name: "city", value: filters.city)) }
         if !filters.state.isEmpty { queryItems.append(URLQueryItem(name: "state", value: filters.state)) }
 

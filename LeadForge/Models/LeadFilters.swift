@@ -30,17 +30,48 @@ enum WebsiteQualityBand: String, CaseIterable, Identifiable, Sendable {
 struct LeadFilters: Equatable, Sendable {
     var searchText: String = ""
     var searchKeyword: String = ""
+    var selectedCategories: Set<String> = []
     var city: String = ""
     var state: String = ""
-    var priorityScore: Priority?
+    var priorityScores: Set<Priority> = []
     var hasWebsite: Bool?
-    var websiteType: WebsiteType?
-    var websiteQuality: WebsiteQualityBand = .any
-    var contacted: Bool?
-    var outreachStatus: OutreachStatus?
+    var websiteTypes: Set<WebsiteType> = []
+    var websiteQualities: Set<WebsiteQualityBand> = []
+    var contactedValues: Set<Bool> = []
+    var outreachStatuses: Set<OutreachStatus> = []
     var recentlyAdded: Bool = false
     var archived: Bool? = false
     var searchId: String = ""
+
+    var priorityScore: Priority? {
+        get { priorityScores.count == 1 ? priorityScores.first : nil }
+        set { priorityScores = newValue.map { [$0] } ?? [] }
+    }
+
+    var websiteType: WebsiteType? {
+        get { websiteTypes.count == 1 ? websiteTypes.first : nil }
+        set { websiteTypes = newValue.map { [$0] } ?? [] }
+    }
+
+    var websiteQuality: WebsiteQualityBand {
+        get { websiteQualities.count == 1 ? (websiteQualities.first ?? .any) : .any }
+        set { websiteQualities = newValue == .any ? [] : [newValue] }
+    }
+
+    var contacted: Bool? {
+        get { contactedValues.count == 1 ? contactedValues.first : nil }
+        set { contactedValues = newValue.map { [$0] } ?? [] }
+    }
+
+    var outreachStatus: OutreachStatus? {
+        get { outreachStatuses.count == 1 ? outreachStatuses.first : nil }
+        set { outreachStatuses = newValue.map { [$0] } ?? [] }
+    }
+
+    var apiSearchKeyword: String {
+        if !searchKeyword.isEmpty { return searchKeyword }
+        return selectedCategories.count == 1 ? (selectedCategories.first ?? "") : ""
+    }
 }
 
 enum LeadSortOption: String, CaseIterable, Identifiable, Sendable {
@@ -101,13 +132,13 @@ extension LeadFilters {
     var activeInboxFilterTokens: [LeadFilterToken] {
         var tokens: [LeadFilterToken] = []
         if !searchText.isEmpty { tokens.append(.searchText) }
-        if !searchKeyword.isEmpty { tokens.append(.category) }
+        if !searchKeyword.isEmpty || !selectedCategories.isEmpty { tokens.append(.category) }
         if !city.isEmpty || !state.isEmpty { tokens.append(.location) }
-        if priorityScore != nil { tokens.append(.priority) }
-        if websiteType != nil || hasWebsite != nil { tokens.append(.websiteType) }
-        if websiteQuality != .any { tokens.append(.websiteQuality) }
-        if contacted != nil { tokens.append(.contacted) }
-        if outreachStatus != nil { tokens.append(.pipeline) }
+        if !priorityScores.isEmpty { tokens.append(.priority) }
+        if !websiteTypes.isEmpty || hasWebsite != nil { tokens.append(.websiteType) }
+        if !websiteQualities.isEmpty { tokens.append(.websiteQuality) }
+        if !contactedValues.isEmpty { tokens.append(.contacted) }
+        if !outreachStatuses.isEmpty { tokens.append(.pipeline) }
         if recentlyAdded { tokens.append(.recentlyAdded) }
         return tokens
     }
@@ -117,25 +148,32 @@ extension LeadFilters {
         case .searchText:
             return searchText
         case .category:
-            return searchKeyword
+            let selected = selectedCategories.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            let labels = ([searchKeyword].filter { !$0.isEmpty } + selected)
+            return labels.isEmpty ? token.label : labels.joined(separator: ", ")
         case .location:
             let location = [city, state].filter { !$0.isEmpty }.joined(separator: ", ")
             return location.isEmpty ? token.label : location
         case .priority:
-            return priorityScore?.rawValue ?? token.label
+            let labels = Priority.allCases.filter { priorityScores.contains($0) }.map(\.rawValue)
+            return labels.isEmpty ? token.label : labels.joined(separator: ", ")
         case .websiteType:
-            if let websiteType { return websiteType.displayLabel }
+            let labels = WebsiteType.allCases.filter { websiteTypes.contains($0) }.map(\.displayLabel)
+            if !labels.isEmpty { return labels.joined(separator: ", ") }
             if hasWebsite == false { return "No Website" }
             if hasWebsite == true { return "Has Website" }
             return token.label
         case .websiteQuality:
-            return websiteQuality.label
+            let labels = WebsiteQualityBand.allCases.filter { $0 != .any && websiteQualities.contains($0) }.map(\.label)
+            return labels.isEmpty ? token.label : labels.joined(separator: ", ")
         case .contacted:
-            if contacted == true { return "Contacted" }
-            if contacted == false { return "Not Contacted" }
-            return token.label
+            var labels: [String] = []
+            if contactedValues.contains(true) { labels.append("Contacted") }
+            if contactedValues.contains(false) { labels.append("Not Contacted") }
+            return labels.isEmpty ? token.label : labels.joined(separator: ", ")
         case .pipeline:
-            return outreachStatus?.rawValue ?? token.label
+            let labels = OutreachStatus.allCases.filter { outreachStatuses.contains($0) }.map(\.rawValue)
+            return labels.isEmpty ? token.label : labels.joined(separator: ", ")
         case .recentlyAdded:
             return token.label
         }
@@ -147,20 +185,21 @@ extension LeadFilters {
             searchText = ""
         case .category:
             searchKeyword = ""
+            selectedCategories = []
         case .location:
             city = ""
             state = ""
         case .priority:
-            priorityScore = nil
+            priorityScores = []
         case .websiteType:
-            websiteType = nil
+            websiteTypes = []
             hasWebsite = nil
         case .websiteQuality:
-            websiteQuality = .any
+            websiteQualities = []
         case .contacted:
-            contacted = nil
+            contactedValues = []
         case .pipeline:
-            outreachStatus = nil
+            outreachStatuses = []
         case .recentlyAdded:
             recentlyAdded = false
         }

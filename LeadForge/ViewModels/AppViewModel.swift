@@ -30,6 +30,7 @@ final class AppViewModel {
     var dialerEligibilityScope: DialerEligibilityScope = .allEligible
     var dialerPoolIDs: Set<String>?
     var dialerFilterHoldMessage: String?
+    var debugPresentDialerFilters = false
     private var outcomeAttemptIDs: [String: String] = [:]
 
     init(store: APILeadStore = APILeadStore()) {

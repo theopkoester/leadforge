@@ -122,6 +122,19 @@ struct LeadForgeApp: App {
         if returnCurrent == "1", let activeID = viewModel.dialerSession?.activeLeadID {
             viewModel.selectDialerLead(activeID)
         }
+        let multiWebsite = ProcessInfo.processInfo.environment["LEADFORGE_DIALER_MULTI_WEBSITE"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeDialerMultiWebsite" }).dropFirst().first
+        if multiWebsite == "1" {
+            var filters = viewModel.dialerFilters
+            filters.websiteTypes = [.missing, .socialOnly]
+            viewModel.setFilters(filters, for: .dialer)
+        }
+        let showFilters = ProcessInfo.processInfo.environment["LEADFORGE_SHOW_DIALER_FILTERS"]
+            ?? CommandLine.arguments.drop(while: { $0 != "-LeadForgeShowDialerFilters" }).dropFirst().first
+        if showFilters == "1" {
+            viewModel.debugPresentDialerFilters = true
+            try? await Task.sleep(for: .milliseconds(400))
+        }
         #endif
     }
 
@@ -139,10 +152,23 @@ struct LeadForgeApp: App {
         let completedNames = (session?.completedIDs ?? []).compactMap { viewModel.dialerLead(for: $0)?.name }
         let activeName = session?.activeLeadID.flatMap { viewModel.dialerLead(for: $0)?.name } ?? ""
         let viewingCompleted = session?.isViewingCompletedLead ?? false
+        let remainingNames = (session?.leadIDs ?? []).compactMap { id -> String? in
+            guard let session, id != session.activeLeadID, !session.completedIDs.contains(id) else { return nil }
+            return viewModel.dialerLead(for: id)?.name
+        }
+        let dialerQueueNames = viewModel.dialerQueueLeads.map(\.name)
+        let dialerWebsiteTypes = viewModel.dialerFilters.websiteTypes.map(\.displayLabel).sorted()
+        let inboxWebsiteTypes = viewModel.filters.websiteTypes.map(\.displayLabel).sorted()
         let payload: [String: Any] = [
             "currentName": currentName,
             "activeName": activeName,
             "completedNames": completedNames,
+            "remainingNames": remainingNames,
+            "dialerQueueNames": dialerQueueNames,
+            "dialerWebsiteTypes": dialerWebsiteTypes,
+            "inboxWebsiteTypes": inboxWebsiteTypes,
+            "inboxLeadCount": viewModel.filteredLeads.count,
+            "queueSectionOrder": ["Current", "Remaining", "Completed"],
             "selectedOutcome": session?.selectedOutcome?.rawValue ?? "",
             "viewingCompleted": viewingCompleted,
             "callAvailable": !viewingCompleted && !(session?.currentLeadID.flatMap { viewModel.dialerLead(for: $0)?.phone } ?? "").isEmpty,
@@ -176,10 +202,26 @@ struct LeadForgeApp: App {
     private func captureLaunchScreenshotIfNeeded() async {
         #if DEBUG
         guard let path = ProcessInfo.processInfo.environment["LEADFORGE_SCREENSHOT_PATH"], !path.isEmpty else { return }
-        try? await Task.sleep(for: .seconds(3.0))
+        let showingFilters = ProcessInfo.processInfo.environment["LEADFORGE_SHOW_DIALER_FILTERS"] == "1"
+        try? await Task.sleep(for: .seconds(showingFilters ? 4.2 : 3.0))
         #if os(macOS)
-        guard let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.keyWindow,
-              let view = window.contentView else { return }
+        let visibleWindows = NSApp.windows.filter(\.isVisible)
+        if showingFilters, let dumpPath = ProcessInfo.processInfo.environment["LEADFORGE_WINDOW_DUMP_PATH"], !dumpPath.isEmpty {
+            let lines = visibleWindows.map { window in
+                "title=\(window.title) sheet=\(window.isSheet) key=\(window.isKeyWindow) main=\(window.isMainWindow) size=\(Int(window.frame.width))x\(Int(window.frame.height))"
+            }
+            try? lines.joined(separator: "\n").write(to: URL(fileURLWithPath: dumpPath), atomically: true, encoding: .utf8)
+        }
+        let window: NSWindow?
+        if showingFilters {
+            window = visibleWindows.first(where: { $0.title.localizedCaseInsensitiveContains("Filters") })
+                ?? visibleWindows.first(where: { $0.isSheet })
+                ?? NSApp.keyWindow
+                ?? visibleWindows.first
+        } else {
+            window = visibleWindows.first(where: { $0.isMainWindow }) ?? visibleWindows.first ?? NSApp.keyWindow
+        }
+        guard let window, let view = window.contentView else { return }
         let bounds = view.bounds
         guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
         view.cacheDisplay(in: bounds, to: rep)

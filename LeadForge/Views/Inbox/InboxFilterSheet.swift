@@ -15,10 +15,12 @@ struct InboxFilterSheet: View {
                 Section("Category") {
                     TextField("Category", text: filterBinding(\.searchKeyword), prompt: Text("e.g. roofing"))
                     if !viewModel.inboxCategories.isEmpty {
-                        Picker("Known categories", selection: filterBinding(\.searchKeyword)) {
-                            Text("Any category").tag("")
-                            ForEach(viewModel.inboxCategories, id: \.self) { category in
-                                Text(category).tag(category)
+                        ForEach(viewModel.inboxCategories, id: \.self) { category in
+                            multiSelectRow(
+                                title: category,
+                                isSelected: viewModel.filters(for: scope).selectedCategories.contains(category)
+                            ) {
+                                toggleCategory(category)
                             }
                         }
                     }
@@ -29,42 +31,61 @@ struct InboxFilterSheet: View {
                     TextField("State", text: filterBinding(\.state))
                 }
 
-                Section("Website Quality") {
-                    Picker("Website type", selection: websiteTypeSelection) {
-                        Text("Any type").tag(Optional<WebsiteType>.none)
-                        ForEach(WebsiteType.allCases, id: \.self) { type in
-                            Text(type.displayLabel).tag(Optional(type))
+                Section("Website") {
+                    ForEach(WebsiteType.allCases, id: \.self) { type in
+                        multiSelectRow(
+                            title: type.displayLabel,
+                            isSelected: viewModel.filters(for: scope).websiteTypes.contains(type)
+                        ) {
+                            toggleWebsiteType(type)
                         }
                     }
-                    Picker("Quality", selection: filterBinding(\.websiteQuality)) {
-                        ForEach(WebsiteQualityBand.allCases) { band in
-                            Text(band.label).tag(band)
+                }
+
+                Section("Website Quality") {
+                    ForEach(WebsiteQualityBand.allCases.filter { $0 != .any }) { band in
+                        multiSelectRow(
+                            title: band.label,
+                            isSelected: viewModel.filters(for: scope).websiteQualities.contains(band)
+                        ) {
+                            toggleWebsiteQuality(band)
                         }
                     }
                 }
 
                 Section("Priority") {
-                    Picker("Priority", selection: optionalBinding(\.priorityScore)) {
-                        Text("Any priority").tag(Optional<Priority>.none)
-                        ForEach(Priority.allCases) { priority in
-                            Text(priority.rawValue).tag(Optional(priority))
+                    ForEach(Priority.allCases) { priority in
+                        multiSelectRow(
+                            title: priority.rawValue,
+                            isSelected: viewModel.filters(for: scope).priorityScores.contains(priority)
+                        ) {
+                            togglePriority(priority)
                         }
                     }
                 }
 
                 Section("Contact Status") {
-                    Picker("Contact", selection: optionalBinding(\.contacted)) {
-                        Text("Any").tag(Optional<Bool>.none)
-                        Text("Contacted").tag(Optional(true))
-                        Text("Not contacted").tag(Optional(false))
+                    multiSelectRow(
+                        title: "Contacted",
+                        isSelected: viewModel.filters(for: scope).contactedValues.contains(true)
+                    ) {
+                        toggleContacted(true)
+                    }
+                    multiSelectRow(
+                        title: "Not contacted",
+                        isSelected: viewModel.filters(for: scope).contactedValues.contains(false)
+                    ) {
+                        toggleContacted(false)
                     }
                 }
 
                 Section("Pipeline Status") {
-                    Picker("Pipeline", selection: optionalBinding(\.outreachStatus)) {
-                        Text("Any status").tag(Optional<OutreachStatus>.none)
-                        ForEach(OutreachStatus.allCases) { status in
-                            Text(status.rawValue).tag(Optional(status))
+                    ForEach(OutreachStatus.allCases) { status in
+                        multiSelectRow(
+                            title: status.rawValue,
+                            isSelected: viewModel.filters(for: scope).outreachStatuses.contains(status)
+                        ) {
+                            togglePipeline(status)
                         }
                     }
                 }
@@ -109,19 +130,81 @@ struct InboxFilterSheet: View {
         )
     }
 
-    private func optionalBinding<Value>(_ keyPath: WritableKeyPath<LeadFilters, Value?>) -> Binding<Value?> {
-        filterBinding(keyPath)
+    private func multiSelectRow(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(LeadForgeTheme.primaryText)
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(LeadForgeTheme.selectedAccent)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var websiteTypeSelection: Binding<WebsiteType?> {
-        Binding(
-            get: { viewModel.filters(for: scope).websiteType },
-            set: {
-                var updated = viewModel.filters(for: scope)
-                updated.websiteType = $0
-                updated.hasWebsite = nil
-                viewModel.setFilters(updated, for: scope)
-            }
-        )
+    private func toggleCategory(_ category: String) {
+        var updated = viewModel.filters(for: scope)
+        if updated.selectedCategories.contains(category) {
+            updated.selectedCategories.remove(category)
+        } else {
+            updated.selectedCategories.insert(category)
+        }
+        viewModel.setFilters(updated, for: scope)
+    }
+
+    private func toggleWebsiteType(_ type: WebsiteType) {
+        var updated = viewModel.filters(for: scope)
+        if updated.websiteTypes.contains(type) {
+            updated.websiteTypes.remove(type)
+        } else {
+            updated.websiteTypes.insert(type)
+        }
+        updated.hasWebsite = nil
+        viewModel.setFilters(updated, for: scope)
+    }
+
+    private func toggleWebsiteQuality(_ band: WebsiteQualityBand) {
+        var updated = viewModel.filters(for: scope)
+        if updated.websiteQualities.contains(band) {
+            updated.websiteQualities.remove(band)
+        } else {
+            updated.websiteQualities.insert(band)
+        }
+        viewModel.setFilters(updated, for: scope)
+    }
+
+    private func togglePriority(_ priority: Priority) {
+        var updated = viewModel.filters(for: scope)
+        if updated.priorityScores.contains(priority) {
+            updated.priorityScores.remove(priority)
+        } else {
+            updated.priorityScores.insert(priority)
+        }
+        viewModel.setFilters(updated, for: scope)
+    }
+
+    private func toggleContacted(_ value: Bool) {
+        var updated = viewModel.filters(for: scope)
+        if updated.contactedValues.contains(value) {
+            updated.contactedValues.remove(value)
+        } else {
+            updated.contactedValues.insert(value)
+        }
+        viewModel.setFilters(updated, for: scope)
+    }
+
+    private func togglePipeline(_ status: OutreachStatus) {
+        var updated = viewModel.filters(for: scope)
+        if updated.outreachStatuses.contains(status) {
+            updated.outreachStatuses.remove(status)
+        } else {
+            updated.outreachStatuses.insert(status)
+        }
+        viewModel.setFilters(updated, for: scope)
     }
 }

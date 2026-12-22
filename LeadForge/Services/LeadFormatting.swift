@@ -252,6 +252,13 @@ enum LeadFiltering {
                lead.searchKeyword?.localizedCaseInsensitiveContains(filters.searchKeyword) != true {
                 return false
             }
+            if !filters.selectedCategories.isEmpty {
+                let keyword = lead.searchKeyword ?? ""
+                let matched = filters.selectedCategories.contains {
+                    $0.compare(keyword, options: .caseInsensitive) == .orderedSame
+                }
+                if !matched { return false }
+            }
             if !filters.city.isEmpty,
                lead.city?.localizedCaseInsensitiveCompare(filters.city) != .orderedSame {
                 return false
@@ -260,22 +267,23 @@ enum LeadFiltering {
                lead.state?.localizedCaseInsensitiveCompare(filters.state) != .orderedSame {
                 return false
             }
-            if let priority = filters.priorityScore, lead.priorityScore != priority {
+            if !filters.priorityScores.isEmpty, !filters.priorityScores.contains(lead.priorityScore) {
                 return false
             }
             if let hasWebsite = filters.hasWebsite, lead.hasWebsite != hasWebsite {
                 return false
             }
-            if let websiteType = filters.websiteType, lead.websiteType != websiteType {
+            if !filters.websiteTypes.isEmpty, !filters.websiteTypes.contains(lead.websiteType) {
                 return false
             }
-            if !filters.websiteQuality.contains(lead.websiteQualityScore) {
+            if !filters.websiteQualities.isEmpty,
+               !filters.websiteQualities.contains(where: { $0.contains(lead.websiteQualityScore) }) {
                 return false
             }
-            if let contacted = filters.contacted, lead.contacted != contacted {
+            if !filters.contactedValues.isEmpty, !filters.contactedValues.contains(lead.contacted) {
                 return false
             }
-            if let outreachStatus = filters.outreachStatus, lead.outreachStatus != outreachStatus {
+            if !filters.outreachStatuses.isEmpty, !filters.outreachStatuses.contains(lead.outreachStatus) {
                 return false
             }
             if filters.recentlyAdded {
