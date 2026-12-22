@@ -2,53 +2,19 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var viewModel: AppViewModel
-
-    #if os(iOS)
-    @State private var columnVisibility: NavigationSplitViewVisibility = .doubleColumn
-    @State private var showLeadFinder = false
-    #endif
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
-        #if os(iOS)
-        iosLayout
-        #else
-        macLayout
-        #endif
-    }
-
-    #if os(iOS)
-    private var iosLayout: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            LeadInboxView(
-                viewModel: viewModel,
-                columnVisibility: $columnVisibility,
-                showLeadFinder: $showLeadFinder
-            )
+            CRMSidebarView(viewModel: viewModel)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        } content: {
+            destinationContent
+                .navigationSplitViewColumnWidth(min: 320, ideal: 460, max: 720)
         } detail: {
-            LeadWorkspaceView(
-                viewModel: viewModel,
-                columnVisibility: $columnVisibility,
-                showLeadFinder: $showLeadFinder
-            )
+            destinationDetail
         }
         .navigationSplitViewStyle(.balanced)
-        .overlay {
-            if showLeadFinder {
-                LeadFinderOverlay(isPresented: $showLeadFinder) {
-                    LeadFinderView(
-                        viewModel: viewModel,
-                        presentation: .overlay,
-                        onDismiss: {
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                showLeadFinder = false
-                            }
-                        }
-                    )
-                }
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: showLeadFinder)
-        .background(LeadForgeTheme.appBackground)
         .overlay { loadingOverlay }
         .overlay(alignment: .top) { errorBanner }
         .alert("Missing Search Criteria", isPresented: $viewModel.showSearchValidationAlert) {
@@ -56,43 +22,47 @@ struct ContentView: View {
         } message: {
             Text("Enter business type, city, and state.")
         }
+        .onChange(of: viewModel.destination) { _, destination in
+            if destination == .archived {
+                Task { await viewModel.refreshArchivedLeads() }
+            }
+        }
     }
-    #endif
 
-    #if os(macOS)
-    private var macLayout: some View {
-        NavigationSplitView {
-            LeadFinderView(viewModel: viewModel, presentation: .sidebar)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 296, max: 320)
-        } content: {
+    @ViewBuilder
+    private var destinationContent: some View {
+        switch viewModel.destination {
+        case .today:
+            TodayView(viewModel: viewModel)
+        case .inbox:
             LeadInboxView(viewModel: viewModel)
-                .navigationSplitViewColumnWidth(min: 360, ideal: 420, max: 520)
-        } detail: {
-            LeadWorkspaceView(viewModel: viewModel)
-                .navigationSplitViewColumnWidth(min: 480, ideal: 700)
-        }
-        .frame(minWidth: 1300, minHeight: 720)
-        .toolbar {
-            ToolbarItem(placement: .status) {
-                statusLabel
-            }
-        }
-        .background(LeadForgeTheme.appBackground)
-        .overlay { loadingOverlay }
-        .overlay(alignment: .top) { errorBanner }
-        .alert("Missing Search Criteria", isPresented: $viewModel.showSearchValidationAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Enter business type, city, and state.")
+        case .callQueue:
+            CallQueueView(viewModel: viewModel)
+        case .pipeline:
+            SalesPipelineView(viewModel: viewModel)
+        case .findLeads:
+            LeadFinderView(viewModel: viewModel)
+        case .searchHistory:
+            SearchHistoryView(viewModel: viewModel)
+        case .archived:
+            ArchivedLeadsView(viewModel: viewModel)
+        case .settings:
+            SettingsView(viewModel: viewModel)
         }
     }
-    #endif
 
-    private var statusLabel: some View {
-        Text(viewModel.statusMessage)
-            .font(.caption)
-            .foregroundStyle(LeadForgeTheme.mutedText)
-            .lineLimit(1)
+    @ViewBuilder
+    private var destinationDetail: some View {
+        switch viewModel.destination {
+        case .today, .inbox, .callQueue, .pipeline, .archived:
+            LeadWorkspaceView(viewModel: viewModel)
+        case .findLeads:
+            FindLeadsResultsView(viewModel: viewModel)
+        case .searchHistory:
+            LeadWorkspaceView(viewModel: viewModel)
+        case .settings:
+            SettingsDetailPlaceholder()
+        }
     }
 
     @ViewBuilder
@@ -114,26 +84,30 @@ struct ContentView: View {
     private var loadingOverlay: some View {
         if viewModel.isLoading {
             ZStack {
-                Color.black.opacity(0.35).ignoresSafeArea()
+                Color.black.opacity(0.2).ignoresSafeArea()
                 VStack(spacing: 10) {
                     ProgressView()
                     Text("Loading leads…")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(LeadForgeTheme.primaryText)
                 }
                 .padding(20)
-                .background(LeadForgeTheme.cardBackground)
+                .background(.regularMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(LeadForgeTheme.cardBorder, lineWidth: 1)
-                )
             }
         }
     }
 }
 
+private struct SettingsDetailPlaceholder: View {
+    var body: some View {
+        ContentUnavailableView(
+            "LeadForge Settings",
+            systemImage: "gearshape",
+            description: Text("API, appearance, and usage details are shown in the Settings workspace.")
+        )
+    }
+}
+
 #Preview {
     ContentView(viewModel: AppViewModel.preview())
-        .preferredColorScheme(.dark)
 }

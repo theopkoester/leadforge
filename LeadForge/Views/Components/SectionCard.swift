@@ -12,16 +12,8 @@ struct SectionCard<Content: View>: View {
 
             content
         }
-        .padding(16)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LeadForgeTheme.cardBackground)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(LeadForgeTheme.cardBorder, lineWidth: 1)
-                )
-        )
     }
 }
 

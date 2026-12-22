@@ -42,6 +42,14 @@
 		C10000000000000000000040 /* ActiveFilterPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000040 /* ActiveFilterPill.swift */; };
 		C10000000000000000000041 /* InboxFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000041 /* InboxFilterSheet.swift */; };
 		C10000000000000000000042 /* SearchHistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000042 /* SearchHistorySheet.swift */; };
+		C10000000000000000000043 /* CRMDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000043 /* CRMDestination.swift */; };
+		C10000000000000000000044 /* CRMSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* CRMSidebarView.swift */; };
+		C10000000000000000000045 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* TodayView.swift */; };
+		C10000000000000000000046 /* CallQueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* CallQueueView.swift */; };
+		C10000000000000000000047 /* SalesPipelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* SalesPipelineView.swift */; };
+		C10000000000000000000048 /* ArchivedLeadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000048 /* ArchivedLeadsView.swift */; };
+		C10000000000000000000049 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000049 /* SettingsView.swift */; };
+		C10000000000000000000050 /* SearchHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000050 /* SearchHistoryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -81,6 +89,14 @@
 		B10000000000000000000040 /* ActiveFilterPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveFilterPill.swift; sourceTree = "<group>"; };
 		B10000000000000000000041 /* InboxFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxFilterSheet.swift; sourceTree = "<group>"; };
 		B10000000000000000000042 /* SearchHistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistorySheet.swift; sourceTree = "<group>"; };
+		B10000000000000000000043 /* CRMDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRMDestination.swift; sourceTree = "<group>"; };
+		B10000000000000000000044 /* CRMSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRMSidebarView.swift; sourceTree = "<group>"; };
+		B10000000000000000000045 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		B10000000000000000000046 /* CallQueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallQueueView.swift; sourceTree = "<group>"; };
+		B10000000000000000000047 /* SalesPipelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SalesPipelineView.swift; sourceTree = "<group>"; };
+		B10000000000000000000048 /* ArchivedLeadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchivedLeadsView.swift; sourceTree = "<group>"; };
+		B10000000000000000000049 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B10000000000000000000050 /* SearchHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -134,6 +150,7 @@
 				B10000000000000000000004 /* LeadFilters.swift */,
 				B10000000000000000000005 /* SearchHistoryEntry.swift */,
 				B10000000000000000000006 /* WebsiteAnalysis.swift */,
+				B10000000000000000000043 /* CRMDestination.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -204,6 +221,7 @@
 				D10000000000000000000007 /* Sidebar */,
 				D10000000000000000000008 /* Inbox */,
 				D10000000000000000000009 /* Workspace */,
+				D10000000000000000000014 /* Management */,
 				D10000000000000000000010 /* Components */,
 			);
 			path = Views;
@@ -213,6 +231,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000013 /* LeadFinderView.swift */,
+				B10000000000000000000044 /* CRMSidebarView.swift */,
 			);
 			path = Sidebar;
 			sourceTree = "<group>";
@@ -223,6 +242,7 @@
 				B10000000000000000000014 /* LeadInboxView.swift */,
 				B10000000000000000000041 /* InboxFilterSheet.swift */,
 				B10000000000000000000042 /* SearchHistorySheet.swift */,
+				B10000000000000000000050 /* SearchHistoryView.swift */,
 			);
 			path = Inbox;
 			sourceTree = "<group>";
@@ -232,8 +252,20 @@
 			children = (
 				B10000000000000000000015 /* LeadWorkspaceView.swift */,
 				B10000000000000000000023 /* OutreachTrackingView.swift */,
+				B10000000000000000000045 /* TodayView.swift */,
+				B10000000000000000000046 /* CallQueueView.swift */,
+				B10000000000000000000047 /* SalesPipelineView.swift */,
 			);
 			path = Workspace;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000014 /* Management */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000048 /* ArchivedLeadsView.swift */,
+				B10000000000000000000049 /* SettingsView.swift */,
+			);
+			path = Management;
 			sourceTree = "<group>";
 		};
 		D10000000000000000000010 /* Components */ = {
@@ -351,6 +383,14 @@
 				C10000000000000000000040 /* ActiveFilterPill.swift in Sources */,
 				C10000000000000000000041 /* InboxFilterSheet.swift in Sources */,
 				C10000000000000000000042 /* SearchHistorySheet.swift in Sources */,
+				C10000000000000000000043 /* CRMDestination.swift in Sources */,
+				C10000000000000000000044 /* CRMSidebarView.swift in Sources */,
+				C10000000000000000000045 /* TodayView.swift in Sources */,
+				C10000000000000000000046 /* CallQueueView.swift in Sources */,
+				C10000000000000000000047 /* SalesPipelineView.swift in Sources */,
+				C10000000000000000000048 /* ArchivedLeadsView.swift in Sources */,
+				C10000000000000000000049 /* SettingsView.swift in Sources */,
+				C10000000000000000000050 /* SearchHistoryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

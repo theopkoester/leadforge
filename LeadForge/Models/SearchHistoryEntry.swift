@@ -49,5 +49,5 @@ struct SearchFormState: Equatable, Sendable {
     var city: String = "Lakeland"
     var state: String = "FL"
     var limit: Int = 60
-    var useSampleData: Bool = true
+    var useSampleData: Bool = false
 }

@@ -3,6 +3,7 @@ import Foundation
 @MainActor
 protocol LeadStore: AnyObject {
     var leads: [Business] { get }
+    var archivedLeads: [Business] { get }
     var searchHistory: [SearchHistoryEntry] { get }
     var pendingSearch: PendingSearchEntry? { get }
     var isSearching: Bool { get }
@@ -17,6 +18,7 @@ protocol LeadStore: AnyObject {
     var selectedLead: Business? { get }
 
     func refreshLeads() async throws
+    func refreshArchivedLeads() async throws
     func loadSearchHistory() async throws
     func refreshPlacesUsage() async
     func ensureSelection()
@@ -42,4 +44,5 @@ protocol LeadStore: AnyObject {
     )
     func deleteOutreachAction(leadID: String, actionID: String)
     func archiveLead(leadID: String)
+    func unarchiveLead(leadID: String)
 }

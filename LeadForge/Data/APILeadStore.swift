@@ -7,6 +7,7 @@ final class APILeadStore: LeadStore {
     private let apiClient: LeadFinderAPIClient
 
     var leads: [Business] = []
+    var archivedLeads: [Business] = []
     var searchHistory: [SearchHistoryEntry] = []
     var pendingSearch: PendingSearchEntry?
     var isSearching: Bool = false
@@ -30,7 +31,9 @@ final class APILeadStore: LeadStore {
 
     var selectedLead: Business? {
         guard let selectedLeadID else { return filteredLeads.first }
-        return leads.first { $0.id == selectedLeadID } ?? filteredLeads.first
+        return leads.first { $0.id == selectedLeadID }
+            ?? archivedLeads.first { $0.id == selectedLeadID }
+            ?? filteredLeads.first
     }
 
     func ensureSelection() {
@@ -46,6 +49,12 @@ final class APILeadStore: LeadStore {
         let dtos = try await apiClient.fetchAllLeads(filters: apiFilters)
         leads = dtos.map { LeadMapper.mapLead($0) }
         ensureSelection()
+    }
+
+    func refreshArchivedLeads() async throws {
+        let apiFilters = LeadFilters(archived: true)
+        let dtos = try await apiClient.fetchAllLeads(filters: apiFilters)
+        archivedLeads = dtos.map { LeadMapper.mapLead($0) }
     }
 
     func loadSearchHistory() async throws {
@@ -67,23 +76,15 @@ final class APILeadStore: LeadStore {
         let state = searchForm.state.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !keyword.isEmpty, !city.isEmpty, !state.isEmpty else { return }
 
-        // Google searches are not capped by the form; the API returns every result Google provides.
-        // Sample-data searches keep the existing form limit so sample counts stay unchanged.
-        let requestLimit: Int?
-        if searchForm.useSampleData {
-            let clampedLimit = min(max(searchForm.limit, 1), 100)
-            searchForm.limit = clampedLimit
-            requestLimit = clampedLimit
-        } else {
-            requestLimit = nil
-        }
+        // Production searches use Google and omit limit so the API returns every result Google provides.
+        searchForm.useSampleData = false
 
         pendingSearch = PendingSearchEntry(
             keyword: keyword,
             city: city,
             state: state,
-            limit: requestLimit ?? searchForm.limit,
-            useSampleData: searchForm.useSampleData
+            limit: searchForm.limit,
+            useSampleData: false
         )
         isSearching = true
 
@@ -96,8 +97,8 @@ final class APILeadStore: LeadStore {
                 keyword: keyword,
                 city: city,
                 state: state,
-                limit: requestLimit,
-                useSampleData: searchForm.useSampleData
+                limit: nil,
+                useSampleData: false
             )
             let created = try await apiClient.createSearch(createReq)
             let completed = try await apiClient.waitForSearch(id: created.id)
@@ -165,7 +166,7 @@ final class APILeadStore: LeadStore {
         searchForm.city = entry.city
         searchForm.state = entry.state
         searchForm.limit = entry.limit
-        searchForm.useSampleData = entry.useSampleData
+        searchForm.useSampleData = false
 
         filters.searchKeyword = entry.keyword
         filters.city = entry.city
@@ -350,6 +351,10 @@ final class APILeadStore: LeadStore {
             lead.archived = true
             lead.archivedAt = Date()
         }
+        if let archived = leads.first(where: { $0.id == leadID }),
+           !archivedLeads.contains(where: { $0.id == leadID }) {
+            archivedLeads.insert(archived, at: 0)
+        }
 
         Task {
             do {
@@ -362,6 +367,26 @@ final class APILeadStore: LeadStore {
                 }
             } catch {
                 print("APILeadStore.archiveLead failed:", error)
+            }
+        }
+    }
+
+    func unarchiveLead(leadID: String) {
+        let generation = beginLeadWrite(for: leadID)
+        if let index = archivedLeads.firstIndex(where: { $0.id == leadID }) {
+            var restored = archivedLeads.remove(at: index)
+            restored.archived = false
+            restored.archivedAt = nil
+            upsertMappedLead(restored)
+        }
+
+        Task {
+            do {
+                let patch = LeadPatch(archived: false)
+                let updated = try await apiClient.patchLead(id: leadID, patch: patch)
+                applyMappedLeadIfCurrent(updated, leadID: leadID, generation: generation)
+            } catch {
+                print("APILeadStore.unarchiveLead failed:", error)
             }
         }
     }

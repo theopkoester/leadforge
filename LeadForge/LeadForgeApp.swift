@@ -7,7 +7,6 @@ struct LeadForgeApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: viewModel)
-                .preferredColorScheme(.dark)
                 .task {
                     await viewModel.loadOnLaunch()
                 }
@@ -18,8 +17,24 @@ struct LeadForgeApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
 
+            CommandMenu("Go") {
+                Button("Today") { viewModel.destination = .today }
+                    .keyboardShortcut("1", modifiers: .command)
+                Button("Lead Inbox") { viewModel.destination = .inbox }
+                    .keyboardShortcut("2", modifiers: .command)
+                Button("Call Queue") { viewModel.destination = .callQueue }
+                    .keyboardShortcut("3", modifiers: .command)
+                Button("Sales Pipeline") { viewModel.destination = .pipeline }
+                    .keyboardShortcut("4", modifiers: .command)
+                Button("Find Leads") { viewModel.destination = .findLeads }
+                    .keyboardShortcut("5", modifiers: .command)
+                Button("Search History") { viewModel.destination = .searchHistory }
+                    .keyboardShortcut("6", modifiers: .command)
+            }
+
             CommandMenu("Search") {
                 Button("Run Search") {
+                    viewModel.destination = .findLeads
                     Task { await viewModel.runSearch() }
                 }
                 .keyboardShortcut(.return, modifiers: .command)

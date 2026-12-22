@@ -21,21 +21,13 @@ struct LeadWorkspaceView: View {
                         auditSection(lead)
                         notesSection(lead)
                         OutreachTrackingView(lead: lead, viewModel: viewModel)
-                        PlaceholderSectionCard(
-                            title: "AI Recommendations",
-                            text: "Future: pitch angles, objections, website audit talking points, and next best action."
-                        )
-                        PlaceholderSectionCard(
-                            title: "Sales CRM Pipeline",
-                            text: "Future: owner assignment, stage movement, close probability, and contract value."
-                        )
                     }
-                    .padding(18)
+                    .padding(16)
                 }
                 .background(LeadForgeTheme.panelBackground)
                 .scrollContentBackground(.hidden)
-                #if os(iOS)
                 .navigationTitle(lead.name)
+                #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .leadForgeNavigationChrome(background: LeadForgeTheme.panelBackground)
                 #endif
@@ -72,14 +64,11 @@ struct LeadWorkspaceView: View {
                     Text("It will stay hidden if the same business appears in a future search.")
                 }
             } else {
-                VStack {
-                    Text("Select a lead")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(LeadForgeTheme.primaryText)
-                    Text("Choose a lead from the inbox to view details and outreach tools.")
-                        .foregroundStyle(LeadForgeTheme.mutedText)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView(
+                    "Select a lead",
+                    systemImage: "person.crop.rectangle",
+                    description: Text("Choose a lead to view details and outreach tools.")
+                )
                 #if os(iOS)
                 .navigationTitle("Lead Profile")
                 .navigationBarTitleDisplayMode(.inline)
@@ -163,11 +152,16 @@ struct LeadWorkspaceView: View {
                     .disabled((lead.googleMapsURL ?? "").isEmpty)
                 Button("Copy Phone") { copyPhone(lead.phone) }
                     .disabled((lead.phone ?? "").isEmpty)
-                Button(lead.archived ? "Archived" : "Archive") {
-                    showArchiveConfirmation = true
+                if lead.archived {
+                    Button("Restore") {
+                        viewModel.unarchiveLead(lead.id)
+                    }
+                } else {
+                    Button("Archive") {
+                        showArchiveConfirmation = true
+                    }
+                    .buttonStyle(DangerButtonStyle())
                 }
-                .buttonStyle(DangerButtonStyle())
-                .disabled(lead.archived)
             }
             .buttonStyle(SecondaryButtonStyle())
         }
@@ -263,6 +257,33 @@ struct LeadWorkspaceView: View {
                 bannerMessage = nil
             }
         }
+    }
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(LeadForgeTheme.primaryButton.opacity(configuration.isPressed ? 0.85 : 1))
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(LeadForgeTheme.cardBackground.opacity(configuration.isPressed ? 0.85 : 1))
+            .foregroundStyle(LeadForgeTheme.bodyText)
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(LeadForgeTheme.inputBorder, lineWidth: 1)
+            )
     }
 }
 

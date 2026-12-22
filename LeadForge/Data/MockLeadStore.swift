@@ -5,6 +5,9 @@ import Observation
 @Observable
 final class MockLeadStore: LeadStore {
     private(set) var leads: [Business] = SampleData.seededLeads()
+    var archivedLeads: [Business] {
+        leads.filter(\.archived)
+    }
     private(set) var searchHistory: [SearchHistoryEntry] = SampleData.defaultSearchHistory
     private(set) var pendingSearch: PendingSearchEntry?
     private(set) var isSearching = false
@@ -28,6 +31,8 @@ final class MockLeadStore: LeadStore {
     func refreshLeads() async throws {
         leads = leads
     }
+
+    func refreshArchivedLeads() async throws {}
 
     func loadSearchHistory() async throws {}
 
@@ -189,6 +194,14 @@ final class MockLeadStore: LeadStore {
         if selectedLeadID == leadID {
             selectedLeadID = filteredLeads.first?.id
         }
+    }
+
+    func unarchiveLead(leadID: String) {
+        mutateLead(leadID) { lead in
+            lead.archived = false
+            lead.archivedAt = nil
+        }
+        ensureSelection()
     }
 
     private func mutateLead(_ leadID: String, _ transform: (inout Business) -> Void) {

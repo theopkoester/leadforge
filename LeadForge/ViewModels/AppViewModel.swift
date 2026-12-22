@@ -14,6 +14,9 @@ final class AppViewModel {
     var isLoading = false
     var lastError: String?
     var showSearchValidationAlert = false
+    var destination: CRMDestination = .inbox
+    var selectedLeadIDs: Set<String> = []
+    var lastSearchSummary: String?
 
     init(store: APILeadStore = APILeadStore()) {
         backing = .api(store)
@@ -37,8 +40,30 @@ final class AppViewModel {
     }
 
     var filteredLeads: [Business] { store.filteredLeads }
+    var archivedLeads: [Business] { store.archivedLeads }
     var selectedLead: Business? { store.selectedLead }
     var searchHistory: [SearchHistoryEntry] { store.searchHistory }
+
+    var inboxCount: Int { store.leads.filter { !$0.archived }.count }
+    var archivedCount: Int { archivedLeads.count }
+    var callQueueLeads: [Business] {
+        store.leads.filter { lead in
+            !lead.archived && !lead.contacted && !(lead.phone ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+    var todayLeads: [Business] {
+        let calendar = Calendar.current
+        return store.leads.filter { lead in
+            guard !lead.archived else { return false }
+            if let followUpDate = lead.followUpDate, followUpDate <= calendar.startOfDay(for: Date()).addingTimeInterval(24 * 60 * 60 - 1) {
+                return true
+            }
+            return lead.priorityScore == .high && !lead.contacted
+        }
+        .sorted { lhs, rhs in
+            (lhs.followUpDate ?? .distantFuture) < (rhs.followUpDate ?? .distantFuture)
+        }
+    }
     var pendingSearch: PendingSearchEntry? { store.pendingSearch }
     var isSearching: Bool { store.isSearching }
 
@@ -108,6 +133,12 @@ final class AppViewModel {
             lastError = formatError(error)
         }
 
+        do {
+            try await store.refreshArchivedLeads()
+        } catch {
+            // Archived leads are non-fatal on launch.
+        }
+
         await store.refreshPlacesUsage()
     }
 
@@ -120,8 +151,15 @@ final class AppViewModel {
             return
         }
         lastError = nil
+        lastSearchSummary = nil
         do {
             try await store.runSearch()
+            let latest = store.searchHistory.first
+            if let latest {
+                lastSearchSummary = "\(latest.resultCount) result\(latest.resultCount == 1 ? "" : "s") for \(latest.keyword) in \(latest.locationLabel)."
+            } else {
+                lastSearchSummary = "Search completed."
+            }
         } catch {
             lastError = formatError(error)
         }
@@ -134,6 +172,7 @@ final class AppViewModel {
 
         do {
             try await store.refreshLeads()
+            try? await store.refreshArchivedLeads()
             store.ensureSelection()
             await store.refreshPlacesUsage()
         } catch {
@@ -147,6 +186,20 @@ final class AppViewModel {
 
     func applyHistory(_ entry: SearchHistoryEntry) {
         store.applyHistory(entry)
+        destination = .findLeads
+    }
+
+    func selectLead(_ leadID: String?) {
+        selectedLeadID = leadID
+        if let leadID {
+            selectedLeadIDs = [leadID]
+        } else {
+            selectedLeadIDs = []
+        }
+    }
+
+    func leads(for status: OutreachStatus) -> [Business] {
+        store.leads.filter { !$0.archived && $0.outreachStatus == status }
     }
 
     func applyNewLeadsView() {
@@ -213,6 +266,19 @@ final class AppViewModel {
 
     func archiveLead(_ leadID: String) {
         store.archiveLead(leadID: leadID)
+        selectedLeadIDs.remove(leadID)
+    }
+
+    func unarchiveLead(_ leadID: String) {
+        store.unarchiveLead(leadID: leadID)
+    }
+
+    func refreshArchivedLeads() async {
+        do {
+            try await store.refreshArchivedLeads()
+        } catch {
+            lastError = formatError(error)
+        }
     }
 
     private func formatError(_ error: Error) -> String {
