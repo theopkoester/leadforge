@@ -56,11 +56,6 @@ struct ContentView: View {
         } message: {
             Text("Enter business type, city, and state.")
         }
-        .alert("Search Limit", isPresented: $viewModel.showSearchLimitAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("The API accepts a maximum of 100 results per search. Your limit was adjusted.")
-        }
     }
     #endif
 
@@ -89,11 +84,6 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Enter business type, city, and state.")
-        }
-        .alert("Search Limit", isPresented: $viewModel.showSearchLimitAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("The API accepts a maximum of 100 results per search. Your limit was adjusted.")
         }
     }
     #endif

@@ -204,19 +204,6 @@ struct LeadFinderView: View {
                             .textCase(.uppercase)
 
                         optionRow(
-                            title: "Result limit",
-                            subtitle: "Max leads to fetch"
-                        ) {
-                            Stepper(value: $viewModel.searchForm.limit, in: 1...(viewModel.usesAPI ? 100 : 999)) {
-                                Text("\(viewModel.searchForm.limit)")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(LeadForgeTheme.bodyText)
-                                    .monospacedDigit()
-                                    .frame(minWidth: 28)
-                            }
-                        }
-
-                        optionRow(
                             title: "Use sample data",
                             subtitle: "No Google API key required"
                         ) {
@@ -225,6 +212,12 @@ struct LeadFinderView: View {
                                 .tint(LeadForgeTheme.primaryButton)
                         }
                         .platformHelp("Run the full GUI flow without a Google API key.")
+
+                        if !viewModel.searchForm.useSampleData {
+                            Text("A Google search returns every result Google provides.")
+                                .font(.caption)
+                                .foregroundStyle(LeadForgeTheme.mutedText)
+                        }
                     }
                 }
             }

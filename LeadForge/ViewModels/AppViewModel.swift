@@ -14,7 +14,6 @@ final class AppViewModel {
     var isLoading = false
     var lastError: String?
     var showSearchValidationAlert = false
-    var showSearchLimitAlert = false
 
     init(store: APILeadStore = APILeadStore()) {
         backing = .api(store)
@@ -120,11 +119,6 @@ final class AppViewModel {
             showSearchValidationAlert = true
             return
         }
-        if usesAPI && searchForm.limit > 100 {
-            searchForm.limit = 100
-            showSearchLimitAlert = true
-        }
-
         lastError = nil
         do {
             try await store.runSearch()

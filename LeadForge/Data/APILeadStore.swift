@@ -67,14 +67,22 @@ final class APILeadStore: LeadStore {
         let state = searchForm.state.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !keyword.isEmpty, !city.isEmpty, !state.isEmpty else { return }
 
-        let clampedLimit = min(max(searchForm.limit, 1), 100)
-        searchForm.limit = clampedLimit
+        // Google searches are not capped by the form; the API returns every result Google provides.
+        // Sample-data searches keep the existing form limit so sample counts stay unchanged.
+        let requestLimit: Int?
+        if searchForm.useSampleData {
+            let clampedLimit = min(max(searchForm.limit, 1), 100)
+            searchForm.limit = clampedLimit
+            requestLimit = clampedLimit
+        } else {
+            requestLimit = nil
+        }
 
         pendingSearch = PendingSearchEntry(
             keyword: keyword,
             city: city,
             state: state,
-            limit: clampedLimit,
+            limit: requestLimit ?? searchForm.limit,
             useSampleData: searchForm.useSampleData
         )
         isSearching = true
@@ -88,7 +96,7 @@ final class APILeadStore: LeadStore {
                 keyword: keyword,
                 city: city,
                 state: state,
-                limit: clampedLimit,
+                limit: requestLimit,
                 useSampleData: searchForm.useSampleData
             )
             let created = try await apiClient.createSearch(createReq)

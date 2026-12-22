@@ -41,7 +41,7 @@ Use **LeadFinder** to run a search with:
 
 - **Business type** — e.g. "plumber", "dentist", "auto repair"
 - **City and state**
-- **Result limit** — up to 100 per search
+- **Google results** — a Google search returns every result Google provides
 
 The LeadFinder API finds matching businesses, visits their listed websites, and scores each one. New leads merge into your inbox when the search completes. Past searches are kept in **Search History** so you can re-run or reference them.
 

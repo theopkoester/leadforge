@@ -4,12 +4,22 @@ struct SearchCreateRequest: Encodable {
     let keyword: String
     let city: String
     let state: String
-    let limit: Int
+    /// Sample-data searches may still send a count. Google searches omit this so the API returns every result Google provides.
+    let limit: Int?
     let useSampleData: Bool
 
     private enum CodingKeys: String, CodingKey {
         case keyword, city, state, limit
         case useSampleData = "use_sample_data"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(keyword, forKey: .keyword)
+        try container.encode(city, forKey: .city)
+        try container.encode(state, forKey: .state)
+        try container.encodeIfPresent(limit, forKey: .limit)
+        try container.encode(useSampleData, forKey: .useSampleData)
     }
 }
 
